@@ -1,0 +1,82 @@
+# Regras de negócio
+
+Este documento descreve o comportamento atual do Radar de Editais. A [arquitetura](arquitetura.md) explica como as regras são garantidas. A [API e os exemplos de execução](operacao.md) permitem reproduzi-las.
+
+## Coleta
+
+A coleta manual e o agendamento usam a mesma fonte. A fonte padrão simula 12 editais, com diferentes UFs, modalidades e faixas de valor. A coleta agendada inicia 2 segundos após o início do agendamento e repete 5 minutos após o fim de cada execução, com valores configuráveis. Dentro de uma instância, apenas uma coleta roda por vez. Um disparo manual concorrente retorna `409` e o agendamento concorrente deixa a execução em curso terminar.
+
+Cada coleta tem um `correlationId`, um horário de observação compartilhado pelo lote e um `eventId` por item publicado. O disparo manual responde `202` com a quantidade confirmada pelo RabbitMQ. A consulta pode exibir os resultados conforme as transações do consumidor forem confirmadas. Se a publicação falhar no meio do lote, os itens já confirmados podem ser processados. Uma nova coleta é segura para os itens cujo conteúdo já estiver atualizado.
+
+### Cenários da demonstração
+
+| Cenário | Alteração no edital de notebooks em SP |
+| --- | --- |
+| `ORIGINAL` | 120 notebooks, valor de R$ 480.000,00. |
+| `AMENDED` | O texto registra mais 10 notebooks, entrega em até 45 dias e o valor passa para R$ 520.000,00. |
+| `SUSPENDED` | Mantém o conteúdo retificado e acrescenta aviso de suspensão. |
+
+Os demais editais mantêm seu conteúdo. O cenário selecionado manualmente vale também nas próximas coletas agendadas daquela instância. Após reiniciar o backend, volta a valer o cenário configurado. Selecionar `ORIGINAL` após uma mudança gera outra revisão se o conteúdo divergir do atual.
+
+## Identidade e conteúdo do edital
+
+- A chave canônica tem o formato `ibgeCode:processNumber:modality`. O IBGE tem sete dígitos. Processo e modalidade usam maiúsculas, sem espaços nas extremidades, e rejeitam dois-pontos. A mesma chave mantém o UUID do edital. Uma chave diferente identifica outro edital.
+- Título, descrição e UF são obrigatórios. A UF do edital usa duas letras e é normalizada para maiúsculas. O valor estimado é opcional, usa reais com até duas casas decimais e deve ser não negativo. A URL também é opcional e, quando presente, exige prefixo HTTP ou HTTPS.
+- O SHA-256 considera, nesta ordem, IBGE, processo, modalidade, título, descrição, UF, valor e URL. Os campos passam pela normalização do snapshot, incluindo quebras de linha CRLF para LF na descrição e valor na escala de duas casas. Identificadores de entrega, horários e status calculado ficam fora do hash.
+
+## Revisões e situações
+
+| Condição após a validação do hash | Resultado |
+| --- | --- |
+| `eventId` já registrado com o mesmo hash | A entrega é ignorada. |
+| `eventId` já registrado com outro hash | A entrega é rejeitada, preservando o estado anterior. |
+| Chave ainda desconhecida | Cria o edital e grava o snapshot da revisão 1. Perfis ativos são avaliados. |
+| Observação anterior à última aceita | Registra a entrega, preserva o edital e mantém a revisão atual. |
+| Mesma chave e mesmo hash, com observação válida | Atualiza o horário observado. O histórico, a data pública de alteração e os alertas ficam como estavam. |
+| Mesma chave com outro hash, com observação válida | Atualiza o edital, grava a próxima revisão inteira, avalia perfis e registra um evento de retificação na outbox. |
+
+A comparação temporal usa o momento da coleta. A regra descarta observações estritamente anteriores. Uma volta a um conteúdo antigo gera revisão quando esse hash difere do conteúdo atual.
+
+| Situação | Regra |
+| --- | --- |
+| `PUBLISHED` | Primeira revisão com texto sem termos de suspensão ou revogação. |
+| `AMENDED` | Revisão posterior com texto sem esses termos. |
+| `SUSPENDED` | Qualquer revisão cujo título ou descrição acione a detecção de suspensão ou revogação. |
+
+A classificação usa uma expressão regular sobre o texto sem acentos e em minúsculas. Ela reconhece termos como “suspenso”, “suspensão”, “revogado” e “revogação”. A situação representa a classificação do Radar. O texto é processado sem interpretação de contexto ou negação e pode gerar falsos positivos.
+
+## Consulta e comparação
+
+- A listagem oferece uma busca por trecho no título, na descrição ou no número do processo. A busca ignora diferenças entre maiúsculas e minúsculas e distingue acentos. Os filtros de UF, situação e texto são combinados.
+- A lista ordena pela data da última mudança de conteúdo, da mais recente para a mais antiga, com desempate pelo ID. Uma coleta sem novas revisões preserva essa ordem.
+- O detalhe apresenta o estado atual e as revisões da mais recente para a mais antiga. A comparação mostra mudanças de situação, título, descrição, valor, UF e URL. A interface inicia com as duas últimas versões e permite escolher outras.
+- Os snapshots são completos e imutáveis. O contador de revisão exibido ao usuário corresponde ao conteúdo. O campo técnico `@Version` também pode mudar ao registrar uma observação sem revisão nova.
+
+## Perfis de monitoramento
+
+- Um perfil tem nome, estado ativo ou inativo, palavras-chave, UFs e limites de valor opcionais. O nome é obrigatório e tem até 120 caracteres. A API recebe listas de até 30 palavras-chave de até 80 caracteres e até 27 UFs válidas.
+- Palavras-chave são normalizadas sem caixa ou acentos e sem espaços nas extremidades. UFs usam maiúsculas. As listas são deduplicadas.
+- Os limites em reais aceitam até 14 dígitos inteiros e duas casas decimais. O mínimo e o máximo são inclusivos. Quando ambos existem, o mínimo deve ser menor ou igual ao máximo.
+- Criar, editar ou ativar um perfil afeta as próximas revisões processadas. Editais existentes só geram alerta para esse perfil quando houver uma nova revisão compatível.
+- Desativar um perfil preserva alertas anteriores. Excluí-lo remove também seus alertas. O alerta registra o nome do perfil e o título do edital no momento da criação.
+
+### Quando uma revisão gera alerta
+
+O perfil precisa estar ativo e todas as condições preenchidas precisam ser atendidas:
+
+| Critério | Correspondência |
+| --- | --- |
+| Palavras-chave | Pelo menos um termo aparece como trecho no título ou na descrição, ignorando caixa e acentos. Uma lista vazia aceita qualquer texto. |
+| UFs | Uma das UFs informadas coincide com a UF do edital. Uma lista vazia aceita qualquer UF. |
+| Valor | O valor publicado satisfaz todos os limites informados. Edital sem valor só corresponde a perfis sem limites. |
+
+Exemplo: um perfil ativo com palavras-chave `notebooks` e `fibra óptica`, UF `SP` e faixa de R$ 400 mil a R$ 600 mil corresponde ao edital simulado de notebooks em SP por R$ 520 mil. A mesma descrição no RJ, acima de R$ 600 mil ou sem valor informado fica fora desse perfil.
+
+Existe no máximo um alerta por perfil, edital e revisão. Uma primeira publicação, uma retificação ou uma suspensão pode notificar se a revisão for compatível. Coleta sem mudança, entrega duplicada ou observação antiga preservam os alertas existentes. A interface combina os 50 alertas recentes com as notificações novas recebidas via SSE.
+
+## Pontos de entrada no código
+
+- [Coleta e cenários](../backend/src/main/java/br/com/tenderradar/ingestion/)
+- [Identidade, conteúdo e revisões](../backend/src/main/java/br/com/tenderradar/domain/tenders/)
+- [Perfis e alertas](../backend/src/main/java/br/com/tenderradar/alerts/)
+- [Testes de integração do processamento](../backend/src/test/java/br/com/tenderradar/domain/tenders/TenderProcessorIntegrationTest.java) e [testes de correspondência](../backend/src/test/java/br/com/tenderradar/alerts/WatchMatcherTest.java)

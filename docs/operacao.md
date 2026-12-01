@@ -1,0 +1,117 @@
+# Operação e testes
+
+## Ambiente local
+
+Com Docker e Docker Compose, execute `docker compose up --build` na raiz. A interface e a API estão em `http://localhost:8080`. O [painel do RabbitMQ](http://localhost:15672) usa as credenciais locais `radar` / `radar-local`. O Flyway prepara o esquema no primeiro start. O PostgreSQL e o RabbitMQ mantêm seu estado em volumes do Compose.
+
+O primeiro build baixa imagens e dependências. Depois disso, a demonstração usa a fonte simulada. O Compose publica os serviços acessíveis pelo navegador apenas no loopback. A API atual é local e roda sem autenticação.
+
+Copie [`.env.example`](../.env.example) para `.env` se quiser alterar a configuração abaixo. O arquivo `.env` é ignorado pelo Git. As variáveis também podem ser fornecidas pelo shell.
+
+| Variável | Padrão | Uso |
+| --- | --- | --- |
+| `RADAR_INGESTION_SOURCE` | `mock` | Fonte simulada. O modo `pncp` seleciona o esqueleto do adaptador HTTP. |
+| `RADAR_INGESTION_ENABLED` | `true` | Habilita o agendamento. A API de disparo manual continua disponível com `false`. |
+| `RADAR_INGESTION_INTERVAL_MS` | `300000` | Intervalo em milissegundos após o fim de uma coleta agendada. |
+| `RADAR_MOCK_COUNT` | `12` | Quantidade de editais simulados, entre 1 e 200. |
+| `RADAR_MOCK_STAGE` | `ORIGINAL` | Cenário inicial. Alternativas: `AMENDED` e `SUSPENDED`. |
+
+Os demais padrões do backend, como o atraso inicial do agendamento, o intervalo da outbox e as retentativas, estão em [`application.yml`](../backend/src/main/resources/application.yml).
+
+## API
+
+Todas as rotas abaixo usam o prefixo `/api/v1`.
+
+| Método | Rota | Entrada e retorno |
+| --- | --- | --- |
+| GET | `/tenders` | Filtros opcionais `q`, `uf`, `status`. Paginação com `page` a partir de 0 e `size` de 1 a 100 (padrão 12). Retorna `items`, `page`, `totalPages` e `totalItems`. |
+| GET | `/tenders/{id}` | UUID do edital. Retorna `tender` e `versions`, ou `404`. |
+| POST | `/ingestion/trigger` | Aceita `stage` para o mock. Retorna `202` com `correlationId` e `published` após a confirmação do broker. Use `correlationId` para correlacionar os eventos do lote. |
+| GET | `/profiles` | Lista os perfis no formato `{id, settings}`. |
+| POST | `/profiles` | Recebe o objeto de parâmetros do perfil em JSON e retorna `201` com `{id, settings}`. |
+| PUT | `/profiles/{id}` | Substitui os parâmetros do perfil, ou retorna `404`. |
+| DELETE | `/profiles/{id}` | Exclui perfil e alertas relacionados. Retorna `204` ou `404`. |
+| GET | `/alerts` | Lista até 50 alertas, do mais recente ao mais antigo. |
+| GET | `/alerts/stream` | Abre `text/event-stream`. Cada evento `tender-alert` tem o ID do alerta e um payload JSON. |
+| GET | `/ops/dlq` | `limit` de 1 a 100 (padrão 20). Retorna metadados e prévia das mensagens, que são recolocadas na fila. |
+| POST | `/ops/dlq/reprocess` | `limit` de 1 a 100 (padrão 1). Retorna `reprocessed` com a contagem de republicações confirmadas. O consumidor processa em seguida. |
+
+`status` aceita `PUBLISHED`, `AMENDED` e `SUSPENDED`. Nas respostas produzidas por `ApiErrors`, `detail` traz o motivo de validação ou falha. A coleta pode retornar `409` quando outra está em andamento, `503` quando o broker falha e `501` com o cliente HTTP ainda em esqueleto.
+
+## Demonstração pela API
+
+Execute os comandos em um ambiente local com a fonte mock e o edital de notebooks no cenário original. Crie um perfil e filtre a lista:
+
+```sh
+curl -fsS http://localhost:8080/api/v1/profiles \
+  -H 'Content-Type: application/json' \
+  -d '{"name":"Tecnologia em SP","active":true,"keywords":["notebooks"],"ufs":["SP"],"minValue":400000,"maxValue":600000}'
+
+curl -fsS 'http://localhost:8080/api/v1/tenders?q=notebooks&uf=SP'
+```
+
+Em um terminal, deixe o SSE aberto:
+
+```sh
+curl -NsS http://localhost:8080/api/v1/alerts/stream
+```
+
+Em outro, envie a retificação para processamento:
+
+```sh
+curl -fsS -X POST 'http://localhost:8080/api/v1/ingestion/trigger?stage=AMENDED'
+```
+
+Com a configuração padrão, o resultado esperado é um lote com `published: 12`. Após o processamento, a consulta de detalhes (`/api/v1/tenders/{id}`) mostra a nova revisão e o SSE exibe o evento abaixo. IDs e horários variam.
+
+```text
+id:<id-do-alerta>
+event:tender-alert
+data:{"id":"<id-do-alerta>","profileId":"<id-do-perfil>","profileName":"Tecnologia em SP","tenderId":"<id-do-edital>","tenderTitle":"Aquisição de notebooks para a rede municipal","status":"AMENDED","revision":2,"createdAt":"<data-hora-ISO>"}
+```
+
+Em um banco que já passou por outros cenários, muda também o número da revisão. Repetir o mesmo cenário deve preservar o histórico e a contagem de alertas daquele perfil.
+
+Para inspecionar falhas de processamento:
+
+```sh
+curl -fsS 'http://localhost:8080/api/v1/ops/dlq?limit=10'
+curl -fsS -X POST 'http://localhost:8080/api/v1/ops/dlq/reprocess?limit=1'
+```
+
+Se a causa da falha persistir, a mensagem volta à DLQ após as retentativas.
+
+## Testes
+
+Com Java 21 e Maven, os testes unitários rodam com:
+
+```sh
+cd backend
+mvn test
+```
+
+Os testes de integração usam PostgreSQL e Flyway. Com o Compose ativo, crie o banco separado uma vez:
+
+```sh
+docker compose exec -T postgres createdb -U radar tenders_test
+```
+
+A partir da raiz do projeto, rode:
+
+```sh
+docker run --rm --network b2g-tender-radar_default \
+  -e RADAR_INTEGRATION_TESTS=true \
+  -e SPRING_DATASOURCE_URL=jdbc:postgresql://postgres:5432/tenders_test \
+  -v "$PWD/backend:/source:ro" maven:3.9-eclipse-temurin-21 \
+  sh -c 'cp -r /source /test && cd /test && mvn -B -ntp test'
+```
+
+A suíte cobre os critérios de correspondência, publicação e retificação, suspensão, observações antigas, duplicidade de entrega (inclusive concorrente) e a persistência da outbox. A integração exercita a transação do consumidor com PostgreSQL. Para validar o caminho pelo RabbitMQ e SSE, use a demonstração acima ou o [passo a passo da interface](../README.md#experimente).
+
+Para compilar a interface fora do Docker, use Node 24:
+
+```sh
+cd frontend
+npm ci
+npm run build
+```

@@ -1,0 +1,77 @@
+# Arquitetura
+
+O Radar usa um backend Spring Boot organizado por responsabilidade e um aplicativo Angular separado. No Compose, o Nginx entrega a interface e encaminha `/api/` ao backend, incluindo a conexão SSE sem buffering.
+
+## Organização do código
+
+| Local | Responsabilidade |
+| --- | --- |
+| [`api`](../backend/src/main/java/br/com/tenderradar/api/) | Contratos REST e SSE, validação da entrada HTTP e mapeamento de erros. |
+| [`ingestion`](../backend/src/main/java/br/com/tenderradar/ingestion/) | Agendamento, disparo manual e clientes da fonte por meio de `TenderSourceClient`. |
+| [`domain/tenders`](../backend/src/main/java/br/com/tenderradar/domain/tenders/) | Estado do edital, conteúdo normalizado, hash, histórico e transação do consumidor em `TenderProcessor`. |
+| [`alerts`](../backend/src/main/java/br/com/tenderradar/alerts/) | Perfis, critérios de correspondência, persistência de alertas e emissão SSE. |
+| [`messaging`](../backend/src/main/java/br/com/tenderradar/messaging/) | Contratos dos eventos, topologia RabbitMQ, publicação, consumo, outbox e DLQ. |
+| [`db/migration`](../backend/src/main/resources/db/migration/) | Esquema do PostgreSQL via Flyway. O Hibernate valida o esquema na inicialização. |
+| [`frontend/src/app`](../frontend/src/app/) | Telas standalone em `tenders` e `profiles`, com Signals para estado local. Os modelos e o cliente HTTP/SSE ficam em `shared/radar-api.ts`. |
+
+## Fluxo de processamento
+
+```mermaid
+sequenceDiagram
+    participant I as Coleta
+    participant R as RabbitMQ
+    participant C as Consumidor
+    participant P as PostgreSQL
+    participant O as Relay da outbox
+    participant U as Interface
+    I->>R: RawTenderPublishedEvent
+    R-->>I: Confirmação da publicação
+    R->>C: Entrega na fila de ingestão
+    C->>P: Grava evento, revisão, alertas e outbox em uma transação
+    P-->>C: Commit
+    opt Alerta correspondente
+        C-->>U: tender-alert via SSE
+    end
+    C-->>R: Confirmação do consumo
+    opt Revisão de edital existente
+        O->>P: Seleciona retificação pendente
+        O->>R: TenderAmendedEvent
+        R-->>O: Confirmação da publicação
+        O->>P: Remove a pendência
+    end
+```
+
+`RawTenderPublishedEvent` carrega o snapshot, `eventId`, `correlationId`, `contentHash` e `observedAt`. O `TenderAmendedEvent` tem ID próprio, mantém o `correlationId` do lote e identifica a causa em `sourceEventId`. Também informa o edital, sua chave canônica, a revisão, o status, os hashes anterior e atual e a data da mudança.
+
+## Dados, concorrência e consistência
+
+| Tabela | O que protege ou representa |
+| --- | --- |
+| `tenders` | Estado atual, chave canônica única, revisão de conteúdo e versão de concorrência do JPA. |
+| `tender_versions` | Snapshots em JSONB, com unicidade por edital e revisão. |
+| `processed_events` | Identidade das entregas processadas. A PK é `event_id` e o hash registrado permite distinguir redelivery de um conflito de identidade. |
+| `watch_profiles` | Critérios de monitoramento e validações de faixa de valor. |
+| `tender_alerts` | Histórico de correspondências, com unicidade por perfil, edital e revisão. |
+| `tender_outbox` | Eventos de retificação pendentes de confirmação pelo broker. |
+
+- **Idempotência.** `TenderProcessor.process` recalcula o hash e reserva o `eventId` com `INSERT … ON CONFLICT DO NOTHING`. A identificação da entrega, o estado do edital, a revisão, os alertas e a outbox ficam na mesma transação. Um rollback permite tentar a entrega inteira de novo.
+- **Criações concorrentes.** A chave canônica única protege a inserção do mesmo edital. Se duas transações tentarem inserir, a que falhar pode encontrar o registro existente na próxima tentativa.
+- **Atualizações concorrentes.** O `@Version` de `Tender` aciona o locking otimista. A escrita do edital é executada antes da gravação da revisão. Após um conflito, a próxima tentativa reabre a transação e reavalia o hash e a ordem de observação. A leitura dos perfis ativos usa lock de leitura para coordenar com alterações ou exclusões desses perfis.
+- **Ordem temporal.** `observedAt` é o horário da coleta, gravado com precisão de microssegundos. Esse marcador evita que uma observação antiga reaplicada pela DLQ reverta um estado mais novo. A regra atual aceita horários iguais e usa o relógio do coletor.
+- **Publicação da retificação.** O relay seleciona pendências com `FOR UPDATE SKIP LOCKED` e remove cada linha após confirmação. Uma queda entre a confirmação e o commit pode republicar o mesmo evento. Consumidores desse evento devem deduplicar pelo `eventId`. Se houver várias instâncias do relay, a seleção concorrente pode entregar revisões fora da ordem.
+
+## RabbitMQ e DLQ
+
+O exchange do tipo topic `radar.tenders` recebe `tender.raw.published` e `tender.amended`. A primeira chave vai para a fila durável `radar.tenders.raw`. Para receber `tender.amended`, o consumidor interessado precisa criar e vincular sua própria fila. O Compose tem o exchange, mas a chave de retificação sai sem uma fila padrão. A confirmação do broker pode ocorrer mesmo sem assinantes para essa chave.
+
+A fila de ingestão configura até quatro tentativas, com esperas de 500 ms, 1 s e 2 s. Após a falha final, a entrega é rejeitada e segue por `radar.tenders.dead` para `radar.tenders.raw.dlq`. A listagem pela API lê e recoloca os itens consultados. O reprocessamento confirma cada publicação na fila principal antes de confirmar a remoção da DLQ. Por isso, o consumidor precisa tolerar reentregas também nessa operação.
+
+## Alertas e SSE
+
+O alerta é persistido na transação que aplica a revisão. O evento Spring chega a `AlertStream` após o commit e é enviado como `tender-alert`. O heartbeat de 15 segundos mantém a conexão ativa. O frontend abre a conexão ao entrar em **Monitoramento** e a encerra ao sair. Ao conectar ou reconectar, consulta o histórico recente e deduplica pelo ID do alerta.
+
+A emissão ao vivo fica na memória da instância que tratou a revisão. O Compose usa uma instância do backend. A persistência mantém o histórico disponível, enquanto a reconexão recupera até os 50 registros mais recentes.
+
+## Integração planejada com o PNCP
+
+`PncpHttpTenderClient` é o esqueleto selecionado com `RADAR_INGESTION_SOURCE=pncp`. O disparo manual retorna `501` nesse modo. Para implementar o adaptador, o ponto de partida é `GET /api/consulta/v1/contratacoes/publicacao`, com intervalo de datas, modalidade e paginação. Será preciso considerar alterações após a publicação, validação e mapeamento em `TenderSnapshot`, além de verificar a chave canônica do Radar com amostras da fonte. [Manuais oficiais do PNCP](https://www.gov.br/pncp/pt-br/pncp/manuais)
