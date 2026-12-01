@@ -66,6 +66,14 @@ flowchart LR
 - [Operação e testes](docs/operacao.md) — API, configuração, roteiro de verificação e comandos.
 - [Manutenção do código](docs/manutencao.md) — invariantes e verificações por tipo de alteração.
 
+## Teste ponta a ponta local
+
+```sh
+./scripts/test-e2e.sh
+```
+
+O script usa um Compose isolado com dados simulados para verificar coleta, histórico, alerta SSE e reprocessamento de falhas.
+
 ## Próximas evoluções
 
-Ampliar a cobertura incremental do PNCP, validar automaticamente o fluxo RabbitMQ → PostgreSQL → SSE e definir os requisitos para uma eventual implantação pública.
+Ampliar a cobertura incremental do PNCP e definir os requisitos para uma eventual implantação pública.

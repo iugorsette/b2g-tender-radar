@@ -1,0 +1,16 @@
+services:
+  rabbitmq:
+    ports: !reset []
+  backend:
+    environment:
+      RADAR_INGESTION_SOURCE: mock
+      RADAR_INGESTION_ENABLED: 'false'
+      RADAR_MOCK_COUNT: '12'
+      RADAR_MOCK_STAGE: ORIGINAL
+  frontend:
+    ports: !reset []
+  e2e:
+    image: node:24-alpine
+    volumes:
+      - ./tests/e2e.mjs:/e2e.mjs:ro
+    command: [node, /e2e.mjs]

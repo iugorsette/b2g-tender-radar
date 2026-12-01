@@ -111,7 +111,7 @@ docker run --rm --network b2g-tender-radar_default \
   sh -c 'cp -r /source /test && cd /test && mvn -B -ntp test'
 ```
 
-A suíte cobre os critérios de correspondência, publicação e retificação, suspensão, observações antigas, duplicidade de entrega (inclusive concorrente) a persistência da outbox e a coleta paginada do PNCP com respostas HTTP simuladas. A integração exercita a transação do consumidor com PostgreSQL. Para validar o caminho pelo RabbitMQ e SSE, use a demonstração acima ou o [passo a passo da interface](../README.md#experimente).
+A suíte cobre os critérios de correspondência, publicação e retificação, suspensão, observações antigas, duplicidade de entrega (inclusive concorrente), a persistência da outbox e a coleta paginada do PNCP com respostas HTTP simuladas. A integração exercita a transação do consumidor com PostgreSQL.
 
 Para compilar a interface fora do Docker, use Node 24:
 
@@ -120,3 +120,15 @@ cd frontend
 npm ci
 npm run build
 ```
+
+### Teste ponta a ponta local
+
+Na raiz, com Docker e Docker Compose, execute:
+
+```sh
+./scripts/test-e2e.sh
+```
+
+O script sobe backend, frontend, RabbitMQ e PostgreSQL em um projeto Compose temporário, com volumes próprios, portas acessíveis apenas na rede de teste e o agendamento desabilitado. A suíte usa o mock para exercitar a coleta e a retificação, verifica as duas revisões pela API e confere o alerta SSE pelo Nginx. Também testa a recuperação de um evento válido na DLQ e o retorno à DLQ quando a causa da falha persiste.
+
+Ao terminar, o script remove os contêineres, a rede e os volumes do projeto temporário. Em caso de falha, imprime o erro e os logs dos serviços antes da limpeza.
