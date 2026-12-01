@@ -1,0 +1,48 @@
+package br.com.tenderradar.alerts;
+
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.event.TransactionalEventListener;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
+
+import java.io.IOException;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+
+@Component
+public class AlertStream {
+    private final Set<SseEmitter> emitters = ConcurrentHashMap.newKeySet();
+
+    public SseEmitter connect() {
+        var emitter = new SseEmitter(0L);
+        emitters.add(emitter);
+        emitter.onCompletion(() -> emitters.remove(emitter));
+        emitter.onTimeout(() -> emitters.remove(emitter));
+        emitter.onError(error -> emitters.remove(emitter));
+        send(emitter, SseEmitter.event().comment("conectado").reconnectTime(3000));
+        return emitter;
+    }
+
+    @TransactionalEventListener
+    void publish(TenderAlert.View alert) {
+        for (var emitter : emitters) {
+            send(emitter, SseEmitter.event().name("tender-alert").id(alert.id().toString()).data(alert));
+        }
+    }
+
+    @Scheduled(fixedRate = 15000)
+    void heartbeat() {
+        for (var emitter : emitters) {
+            send(emitter, SseEmitter.event().comment("heartbeat"));
+        }
+    }
+
+    private void send(SseEmitter emitter, SseEmitter.SseEventBuilder event) {
+        try {
+            emitter.send(event);
+        } catch (IOException | IllegalStateException e) {
+            emitters.remove(emitter);
+            emitter.completeWithError(e);
+        }
+    }
+}

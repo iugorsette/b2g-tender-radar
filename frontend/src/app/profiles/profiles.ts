@@ -1,0 +1,132 @@
+import { CurrencyPipe, DatePipe } from '@angular/common';
+import { Component, DestroyRef, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
+import { errorMessage, Profile, RadarApi, statusLabel, TenderAlert } from '../shared/radar-api';
+
+function blank() {
+  return { name: '', active: true, keywords: '', ufs: '', minValue: null as number | null, maxValue: null as number | null };
+}
+
+function terms(value: string): string[] {
+  return value.split(',').map(item => item.trim()).filter(Boolean);
+}
+
+@Component({
+  imports: [CurrencyPipe, DatePipe, FormsModule, RouterLink],
+  templateUrl: './profiles.html',
+})
+export class Profiles {
+  private readonly api = inject(RadarApi);
+  private readonly destroy = inject(DestroyRef);
+  readonly profiles = signal<Profile[]>([]);
+  readonly alerts = signal<TenderAlert[]>([]);
+  readonly editor = signal(false);
+  readonly selectedId = signal<string | null>(null);
+  readonly loading = signal(true);
+  readonly saving = signal(false);
+  readonly profileError = signal('');
+  readonly formError = signal('');
+  readonly alertError = signal('');
+  readonly connection = signal('Conectando');
+  readonly statusLabel = statusLabel;
+  draft = blank();
+
+  constructor() {
+    this.loadProfiles();
+    const stream = this.api.alertStream();
+    stream.onopen = () => {
+      this.connection.set('Ao vivo');
+      this.loadAlerts();
+    };
+    stream.onerror = () => this.connection.set('Reconectando');
+    stream.addEventListener('tender-alert', event => {
+      this.mergeAlerts([JSON.parse((event as MessageEvent<string>).data) as TenderAlert]);
+    });
+    this.destroy.onDestroy(() => stream.close());
+    this.loadAlerts();
+  }
+
+  edit(profile?: Profile): void {
+    const settings = profile?.settings;
+    this.selectedId.set(profile?.id ?? null);
+    this.draft = settings ? { ...settings, keywords: settings.keywords.join(', '), ufs: settings.ufs.join(', ') } : blank();
+    this.formError.set('');
+    this.editor.set(true);
+  }
+
+  save(): void {
+    this.formError.set('');
+    const { keywords, ufs, ...settings } = this.draft;
+    if (!settings.name.trim()) {
+      this.formError.set('Informe um nome para o perfil.');
+      return;
+    }
+    this.saving.set(true);
+    this.api.saveProfile({ ...settings, keywords: terms(keywords), ufs: terms(ufs) }, this.selectedId())
+      .pipe(takeUntilDestroyed(this.destroy)).subscribe({
+        next: () => {
+          this.saving.set(false);
+          this.editor.set(false);
+          this.loadProfiles();
+        },
+        error: error => {
+          this.saving.set(false);
+          this.formError.set(errorMessage(error, 'Não foi possível salvar o perfil.'));
+        },
+      });
+  }
+
+  remove(profile: Profile): void {
+    if (!window.confirm(`Excluir o perfil “${profile.settings.name}” e seus alertas?`)) return;
+    this.profileError.set('');
+    this.saving.set(true);
+    this.api.deleteProfile(profile.id).pipe(takeUntilDestroyed(this.destroy)).subscribe({
+      next: () => {
+        this.saving.set(false);
+        if (this.selectedId() === profile.id) this.editor.set(false);
+        this.alerts.update(alerts => alerts.filter(alert => alert.profileId !== profile.id));
+        this.loadProfiles();
+      },
+      error: error => {
+        this.saving.set(false);
+        this.profileError.set(errorMessage(error, 'Não foi possível excluir o perfil.'));
+      },
+    });
+  }
+
+  private loadProfiles(): void {
+    this.loading.set(true);
+    this.api.profiles().pipe(takeUntilDestroyed(this.destroy)).subscribe({
+      next: profiles => {
+        this.profiles.set(profiles);
+        this.profileError.set('');
+        this.loading.set(false);
+      },
+      error: error => {
+        this.loading.set(false);
+        this.profileError.set(errorMessage(error, 'Não foi possível carregar os perfis.'));
+      },
+    });
+  }
+
+  private loadAlerts(): void {
+    this.api.alerts().pipe(takeUntilDestroyed(this.destroy)).subscribe({
+      next: alerts => {
+        this.alertError.set('');
+        this.mergeAlerts(alerts);
+      },
+      error: error => this.alertError.set(errorMessage(error, 'Não foi possível carregar o histórico.')),
+    });
+  }
+
+  private mergeAlerts(incoming: TenderAlert[]): void {
+    this.alerts.update(current => {
+      const alerts = new Map(current.map(alert => [alert.id, alert]));
+      for (const alert of incoming) alerts.set(alert.id, alert);
+      return [...alerts.values()].sort((a, b) =>
+        Date.parse(b.createdAt) - Date.parse(a.createdAt) || b.id.localeCompare(a.id)).slice(0, 50);
+    });
+  }
+}

@@ -1,0 +1,123 @@
+import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
+import { inject, Injectable } from '@angular/core';
+
+export type TenderStatus = 'PUBLISHED' | 'AMENDED' | 'SUSPENDED';
+export type MockStage = '' | 'ORIGINAL' | 'AMENDED' | 'SUSPENDED';
+
+export const statusLabel: Record<TenderStatus, string> = {
+  PUBLISHED: 'Publicado', AMENDED: 'Retificado', SUSPENDED: 'Suspenso',
+};
+
+export const states = [
+  'AC', 'AL', 'AM', 'AP', 'BA', 'CE', 'DF', 'ES', 'GO', 'MA', 'MG', 'MS', 'MT', 'PA',
+  'PB', 'PE', 'PI', 'PR', 'RJ', 'RN', 'RO', 'RR', 'RS', 'SC', 'SE', 'SP', 'TO',
+];
+
+export interface Snapshot {
+  ibgeCode: string;
+  processNumber: string;
+  modality: string;
+  title: string;
+  description: string;
+  uf: string;
+  estimatedValue: number | null;
+  sourceUrl: string | null;
+}
+
+export interface Tender {
+  id: string;
+  canonicalKey: string;
+  status: TenderStatus;
+  revision: number;
+  updatedAt: string;
+  snapshot: Snapshot;
+}
+
+export interface TenderVersion {
+  revision: number;
+  status: TenderStatus;
+  contentHash: string;
+  createdAt: string;
+  snapshot: Snapshot;
+}
+
+export interface TenderPage {
+  items: Tender[];
+  page: number;
+  totalPages: number;
+  totalItems: number;
+}
+
+export interface ProfileSettings {
+  name: string;
+  active: boolean;
+  keywords: string[];
+  ufs: string[];
+  minValue: number | null;
+  maxValue: number | null;
+}
+
+export interface Profile {
+  id: string;
+  settings: ProfileSettings;
+}
+
+export interface TenderAlert {
+  id: string;
+  profileId: string;
+  profileName: string;
+  tenderId: string;
+  tenderTitle: string;
+  status: TenderStatus;
+  revision: number;
+  createdAt: string;
+}
+
+export function errorMessage(error: unknown, fallback: string): string {
+  return error instanceof HttpErrorResponse && typeof error.error?.detail === 'string'
+    ? error.error.detail : fallback;
+}
+
+@Injectable({ providedIn: 'root' })
+export class RadarApi {
+  private readonly http = inject(HttpClient);
+  private readonly base = '/api/v1';
+
+  tenders(q: string, uf: string, status: string, page: number) {
+    let params = new HttpParams().set('q', q).set('page', page);
+    if (uf) params = params.set('uf', uf);
+    if (status) params = params.set('status', status);
+    return this.http.get<TenderPage>(`${this.base}/tenders`, { params });
+  }
+
+  tender(id: string) {
+    return this.http.get<{ tender: Tender; versions: TenderVersion[] }>(`${this.base}/tenders/${id}`);
+  }
+
+  collect(stage: MockStage) {
+    return this.http.post<{ correlationId: string; published: number }>(`${this.base}/ingestion/trigger`, null, {
+      params: stage ? { stage } : {},
+    });
+  }
+
+  profiles() {
+    return this.http.get<Profile[]>(`${this.base}/profiles`);
+  }
+
+  saveProfile(settings: ProfileSettings, id: string | null) {
+    return id ? this.http.put<Profile>(`${this.base}/profiles/${id}`, settings)
+      : this.http.post<Profile>(`${this.base}/profiles`, settings);
+  }
+
+  deleteProfile(id: string) {
+    return this.http.delete<void>(`${this.base}/profiles/${id}`);
+  }
+
+  alerts() {
+    return this.http.get<TenderAlert[]>(`${this.base}/alerts`);
+  }
+
+  alertStream() {
+    return new EventSource(`${this.base}/alerts/stream`);
+  }
+}

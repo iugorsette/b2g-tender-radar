@@ -1,0 +1,91 @@
+<header class="page-header">
+  <div>
+    <h1>Editais</h1>
+    <p>Acompanhe oportunidades e mudanças nas compras públicas.</p>
+  </div>
+  <div class="collection-actions">
+    <label class="field">Cenário da coleta
+      <select aria-label="Cenário da coleta" [(ngModel)]="stage" [disabled]="collecting()">
+        <option value="">Atual</option>
+        <option value="ORIGINAL">Original</option>
+        <option value="AMENDED">Retificação de exemplo</option>
+        <option value="SUSPENDED">Suspensão de exemplo</option>
+      </select>
+    </label>
+    <button class="primary" type="button" (click)="collect()" [disabled]="collecting()">
+      {{ collecting() ? 'Enviando…' : 'Disparar coleta' }}
+    </button>
+  </div>
+</header>
+
+@if (notice()) { <p class="feedback success" role="status">{{ notice() }}</p> }
+@if (collectionError()) { <p class="feedback error" role="alert">{{ collectionError() }}</p> }
+
+<form class="panel filters" (ngSubmit)="applyFilters()">
+  <label class="field search-field">Busca
+    <input name="query" type="search" [(ngModel)]="query" maxlength="200" placeholder="Objeto, descrição ou nº do processo">
+  </label>
+  <label class="field">UF
+    <select aria-label="UF" name="uf" [(ngModel)]="uf">
+      <option value="">Todas</option>
+      @for (state of states; track state) { <option [value]="state">{{ state }}</option> }
+    </select>
+  </label>
+  <label class="field">Situação
+    <select aria-label="Situação" name="status" [(ngModel)]="status">
+      <option value="">Todas</option>
+      <option value="PUBLISHED">Publicado</option>
+      <option value="AMENDED">Retificado</option>
+      <option value="SUSPENDED">Suspenso</option>
+    </select>
+  </label>
+  <div class="form-actions">
+    <button class="secondary" type="button" (click)="clearFilters()">Limpar</button>
+    <button class="primary" type="submit">Filtrar</button>
+  </div>
+</form>
+
+@if (listError()) { <p class="feedback error" role="alert">{{ listError() }}</p> }
+<section class="panel results" aria-labelledby="results-title" [attr.aria-busy]="loading()">
+  <div class="panel-header">
+    <h2 id="results-title">Resultados</h2>
+    @if (result(); as page) {
+      <span class="subtle">{{ page.totalItems }} {{ page.totalItems === 1 ? 'edital' : 'editais' }}</span>
+    }
+  </div>
+  @if (loading()) {
+    <p class="empty" role="status">Carregando editais…</p>
+  } @else if (result(); as page) {
+    @if (page.items.length) {
+      <div class="table-scroll">
+        <table>
+          <thead><tr><th scope="col">Edital</th><th scope="col">UF</th><th scope="col">Situação</th>
+            <th scope="col">Valor estimado</th><th scope="col">Atualização</th></tr></thead>
+          <tbody>
+            @for (tender of page.items; track tender.id) {
+              <tr>
+                <td>
+                  <a class="row-title" [routerLink]="['/tenders', tender.id]">{{ tender.snapshot.title }}</a>
+                  <small>{{ tender.snapshot.processNumber }} · {{ tender.snapshot.modality }}</small>
+                </td>
+                <td>{{ tender.snapshot.uf }}</td>
+                <td><span [class]="'status ' + tender.status">{{ statusLabel[tender.status] }}</span></td>
+                <td class="nowrap">{{ tender.snapshot.estimatedValue === null ? '—' : (tender.snapshot.estimatedValue | currency:'BRL') }}</td>
+                <td class="nowrap">{{ tender.updatedAt | date:'dd/MM/yyyy HH:mm':'-0300' }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    } @else {
+      <p class="empty">Nenhum edital encontrado. Ajuste os filtros ou dispare uma coleta.</p>
+    }
+    @if (page.totalPages > 1) {
+      <div class="pagination">
+        <button class="secondary" type="button" [disabled]="page.page === 0" (click)="load(page.page - 1)">Anterior</button>
+        <span>Página {{ page.page + 1 }} de {{ page.totalPages }}</span>
+        <button class="secondary" type="button" [disabled]="page.page + 1 >= page.totalPages" (click)="load(page.page + 1)">Próxima</button>
+      </div>
+    }
+  }
+</section>

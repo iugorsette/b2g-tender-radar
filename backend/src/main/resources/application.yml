@@ -1,0 +1,39 @@
+spring:
+  application:
+    name: b2g-tender-radar
+  datasource:
+    url: jdbc:postgresql://localhost:5432/tenders
+    username: radar
+    password: radar-local
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  rabbitmq:
+    username: radar
+    password: radar-local
+    publisher-confirm-type: correlated
+    publisher-returns: true
+    template:
+      mandatory: true
+    listener:
+      simple:
+        prefetch: 1
+        default-requeue-rejected: false
+        retry:
+          enabled: true
+          max-attempts: 4
+          initial-interval: 500ms
+          multiplier: 2
+          max-interval: 5s
+radar:
+  ingestion:
+    source: mock
+    enabled: true
+    initial-delay-ms: 2000
+    interval-ms: 300000
+  mock:
+    stage: ORIGINAL
+    count: 12
+  outbox:
+    interval-ms: 1000

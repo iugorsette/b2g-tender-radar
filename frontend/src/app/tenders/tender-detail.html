@@ -1,0 +1,75 @@
+<a class="back-link" routerLink="/tenders">Voltar aos editais</a>
+@if (loading()) { <p class="empty" role="status">Carregando edital…</p> }
+@if (error()) { <p class="feedback error" role="alert">{{ error() }}</p> }
+@if (data(); as detail) {
+  <header class="page-header">
+    <div>
+      <p class="overline">{{ detail.tender.snapshot.modality }} · {{ detail.tender.snapshot.uf }}</p>
+      <h1>{{ detail.tender.snapshot.title }}</h1>
+      <p>Processo {{ detail.tender.snapshot.processNumber }}</p>
+    </div>
+    <span [class]="'status ' + detail.tender.status">{{ statusLabel[detail.tender.status] }}</span>
+  </header>
+
+  <section class="panel detail-panel" aria-labelledby="object-heading">
+    <h2 id="object-heading">Objeto do edital</h2>
+    <p class="preserve-lines">{{ detail.tender.snapshot.description }}</p>
+    <dl class="metadata">
+      <div><dt>Valor estimado</dt>
+        <dd>{{ detail.tender.snapshot.estimatedValue === null ? '—' : (detail.tender.snapshot.estimatedValue | currency:'BRL') }}</dd></div>
+      <div><dt>Código IBGE</dt><dd>{{ detail.tender.snapshot.ibgeCode }}</dd></div>
+      <div><dt>Última atualização</dt><dd>{{ detail.tender.updatedAt | date:'dd/MM/yyyy HH:mm':'-0300' }}</dd></div>
+      <div><dt>Origem</dt><dd>
+        @if (detail.tender.snapshot.sourceUrl; as url) {
+          <a [href]="url" target="_blank" rel="noopener noreferrer">Consultar edital</a>
+        } @else { — }
+      </dd></div>
+    </dl>
+  </section>
+
+  <section class="panel detail-panel" aria-labelledby="history-heading">
+    <h2 id="history-heading">Histórico de versões</h2>
+    <ul class="revision-list">
+      @for (version of detail.versions; track version.revision) {
+        <li>
+          <strong>Versão {{ version.revision }}</strong>
+          <span [class]="'status ' + version.status">{{ statusLabel[version.status] }}</span>
+          <time [attr.datetime]="version.createdAt">{{ version.createdAt | date:'dd/MM/yyyy HH:mm':'-0300' }}</time>
+        </li>
+      }
+    </ul>
+    @if (detail.versions.length > 1) {
+      <h3>Comparar versões</h3>
+      <div class="comparison">
+        <label class="field">Versão de referência
+          <select aria-label="Versão de referência" [ngModel]="before()" (ngModelChange)="before.set($event)">
+            @for (version of detail.versions; track version.revision) {
+              <option [ngValue]="version.revision">Versão {{ version.revision }}</option>
+            }
+          </select>
+        </label>
+        <label class="field">Versão comparada
+          <select aria-label="Versão comparada" [ngModel]="after()" (ngModelChange)="after.set($event)">
+            @for (version of detail.versions; track version.revision) {
+              <option [ngValue]="version.revision">Versão {{ version.revision }}</option>
+            }
+          </select>
+        </label>
+      </div>
+      @if (diff().length) {
+        <div class="table-scroll">
+          <table class="diff-table">
+            <thead><tr><th scope="col">Campo</th><th scope="col">Referência</th><th scope="col">Comparada</th></tr></thead>
+            <tbody>
+              @for (change of diff(); track change.label) {
+                <tr><th scope="row">{{ change.label }}</th>
+                  <td class="before preserve-lines">{{ change.from }}</td>
+                  <td class="after preserve-lines">{{ change.to }}</td></tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      } @else { <p class="subtle">Nenhuma diferença entre as versões selecionadas.</p> }
+    }
+  </section>
+}

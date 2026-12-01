@@ -1,0 +1,23 @@
+import { Component } from '@angular/core';
+import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+
+@Component({
+  selector: 'radar-app',
+  imports: [RouterLink, RouterLinkActive, RouterOutlet],
+  template: `
+    <aside class="sidebar">
+      <a class="brand" routerLink="/tenders">
+        <span class="radar-mark" aria-hidden="true"></span>
+        <span>Radar de Editais <small>Compras públicas</small></span>
+      </a>
+      <nav aria-label="Navegação principal">
+        <a routerLink="/tenders" routerLinkActive="selected"><span aria-hidden="true">▤</span> Editais</a>
+        <a routerLink="/profiles" routerLinkActive="selected"><span aria-hidden="true">◉</span> Monitoramento</a>
+      </nav>
+    </aside>
+    <main class="workspace">
+      <router-outlet />
+    </main>
+  `,
+})
+export class App {}

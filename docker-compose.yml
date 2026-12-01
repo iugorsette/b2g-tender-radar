@@ -1,0 +1,57 @@
+name: b2g-tender-radar
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: tenders
+      POSTGRES_USER: radar
+      POSTGRES_PASSWORD: radar-local
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: [CMD-SHELL, 'pg_isready -U radar -d tenders']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+  rabbitmq:
+    image: rabbitmq:4-management-alpine
+    environment:
+      RABBITMQ_DEFAULT_USER: radar
+      RABBITMQ_DEFAULT_PASS: radar-local
+    volumes:
+      - rabbit-data:/var/lib/rabbitmq
+    ports:
+      - '127.0.0.1:15672:15672'
+    healthcheck:
+      test: [CMD, rabbitmq-diagnostics, -q, ping]
+      interval: 5s
+      timeout: 10s
+      retries: 20
+  backend:
+    build: ./backend
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/tenders
+      SPRING_DATASOURCE_USERNAME: radar
+      SPRING_DATASOURCE_PASSWORD: radar-local
+      SPRING_RABBITMQ_HOST: rabbitmq
+      SPRING_RABBITMQ_USERNAME: radar
+      SPRING_RABBITMQ_PASSWORD: radar-local
+      RADAR_INGESTION_SOURCE: ${RADAR_INGESTION_SOURCE:-mock}
+      RADAR_INGESTION_ENABLED: ${RADAR_INGESTION_ENABLED:-true}
+      RADAR_INGESTION_INTERVAL_MS: ${RADAR_INGESTION_INTERVAL_MS:-300000}
+      RADAR_MOCK_COUNT: ${RADAR_MOCK_COUNT:-12}
+      RADAR_MOCK_STAGE: ${RADAR_MOCK_STAGE:-ORIGINAL}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+  frontend:
+    build: ./frontend
+    ports:
+      - '127.0.0.1:8080:80'
+    depends_on:
+      - backend
+volumes:
+  postgres-data:
+  rabbit-data:
