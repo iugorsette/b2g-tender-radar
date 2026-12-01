@@ -10,6 +10,7 @@ import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.data.domain.PageRequest;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -25,6 +26,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 @EnabledIfEnvironmentVariable(named = "RADAR_INTEGRATION_TESTS", matches = "true")
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE, properties = {
         "radar.ingestion.enabled=false",
+        "radar.ingestion.source=mock",
         "spring.rabbitmq.listener.simple.auto-startup=false",
         "radar.outbox.interval-ms=3600000"
 })
@@ -106,6 +108,36 @@ class TenderProcessorIntegrationTest {
                 different.contentHash(), different.observedAt(), different.tender())))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("eventId");
         assertThat(find(original).revision()).isEqualTo(1);
+    }
+
+    @Test
+    void storesOfficialProvenanceWithoutMergingRecordsThatShareALocalProcess() throws Exception {
+        var mock = event("Texto de demonstração.", 0);
+        processor.process(mock);
+
+        String id = "10838653000106-1-%06d/2026".formatted(new java.security.SecureRandom().nextInt(100000, 999999));
+        var pncp = new TenderSnapshot(mock.tender().ibgeCode(), processNumber, mock.tender().modality(),
+                "Edital " + processNumber, "Descrição da publicação oficial.", "SP",
+                BigDecimal.valueOf(10000), TenderSnapshot.sourceUrlForPncp(id), TenderSource.PNCP,
+                id, "Órgão de exemplo", "Divulgada no PNCP");
+        processor.process(new RawTenderPublishedEvent(UUID.randomUUID(), correlationId, hash.calculate(pncp),
+                originalTime, pncp));
+
+        var official = tenders.findByCanonicalKey(pncp.canonicalKey()).orElseThrow();
+        assertThat(official.id()).isNotEqualTo(find(mock).id());
+        assertThat(official.snapshot()).isEqualTo(pncp);
+        assertThat(versions.findByTenderIdOrderByRevisionDesc(official.id())).singleElement()
+                .satisfies(version -> assertThat(version.snapshot()).isEqualTo(pncp));
+        assertThat(tenders.search(TenderSource.PNCP, processNumber, null, null, PageRequest.of(0, 20)).getContent())
+                .extracting(Tender::id).containsExactly(official.id());
+
+        var legacy = json.readValue("""
+                {"ibgeCode":"3550308","processNumber":"123","modality":"pregão",
+                 "title":"Edital antigo","description":"Descrição","uf":"SP","estimatedValue":20.00,"sourceUrl":null}
+                """, TenderSnapshot.class);
+        assertThat(legacy.source()).isEqualTo(TenderSource.MOCK);
+        assertThat(legacy.canonicalKey()).isEqualTo("3550308:123:PREGÃO");
+        assertThat(hash.calculate(legacy)).isEqualTo("d7575ddc3e646950f3fa1afd5aeed618201d61a299d446d5770a51e5c4d59379");
     }
 
     @Test

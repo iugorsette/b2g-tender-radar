@@ -11,8 +11,12 @@ public enum TenderStatus {
             "\\b(suspens[oa]s?|suspensao|revogad[oa]s?|revogacao|suspender|revogar)\\b");
 
     public static TenderStatus forSnapshot(TenderSnapshot snapshot, boolean amendment) {
-        String text = normalize(snapshot.title() + " " + snapshot.description());
-        if (INTERRUPTION.matcher(text).find()) {
+        if (snapshot.source() == TenderSource.PNCP) {
+            String official = snapshot.sourceStatus() == null ? "" : normalize(snapshot.sourceStatus());
+            if (INTERRUPTION.matcher(official).find() || official.equals("anulada")) {
+                return SUSPENDED;
+            }
+        } else if (INTERRUPTION.matcher(normalize(snapshot.title() + " " + snapshot.description())).find()) {
             return SUSPENDED;
         }
         return amendment ? AMENDED : PUBLISHED;

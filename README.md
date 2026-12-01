@@ -2,11 +2,11 @@
 
 Aplicação full stack para acompanhar editais de compras públicas, identificar o que mudou em uma retificação e receber alertas de acordo com o que se quer monitorar. Um perfil pode acompanhar, por exemplo, editais de notebooks em São Paulo dentro de uma faixa de valor.
 
-O ambiente de demonstração usa editais simulados e funciona sem acesso ao PNCP depois do primeiro build. O cliente HTTP para a fonte oficial está previsto e tem um esqueleto no código.
+A fonte padrão é a API pública do Portal Nacional de Contratações Públicas (PNCP). O Radar organiza os dados e aponta para a publicação oficial, onde é possível consultar o edital, os anexos e a situação atual. O modo de demonstração continua disponível com dados simulados.
 
 ## O que já funciona
 
-- **Editais.** Coleta agendada ou manual, com filtros por texto, UF e situação.
+- **Editais reais.** Coleta agendada ou manual no PNCP, com filtros por texto, UF e situação. Cada edital informa o órgão publicador, o número de controle e o link oficial.
 - **Histórico.** Registro de cada revisão, comparação por campo e indicação de publicação, retificação ou suspensão.
 - **Monitoramento.** Perfis por palavras-chave, UF e valor estimado, com notificações em tempo real via SSE.
 - **Operação.** Retentativas automáticas de processamento, consulta à fila de falhas e reprocessamento pela API.
@@ -19,7 +19,15 @@ Na raiz do projeto, com Docker e Docker Compose:
 docker compose up --build
 ```
 
-Abra [Radar de Editais](http://localhost:8080). A primeira execução baixa as imagens e dependências. O banco e o RabbitMQ sobem com a aplicação.
+Abra [Radar de Editais](http://localhost:8080) e aguarde a coleta inicial ou clique em **Coletar do PNCP**. Em cada resultado, **Abrir no PNCP** leva à publicação do edital. A primeira execução baixa as imagens e dependências. A coleta real exige acesso ao PNCP.
+
+O recorte padrão cobre pregões e concorrências eletrônicas atualizados hoje e nos dois dias anteriores. A janela, as modalidades, a UF e o limite de páginas são [configuráveis](docs/operacao.md#ambiente-local).
+
+### Demonstração de retificação com dados simulados
+
+```sh
+RADAR_INGESTION_SOURCE=mock docker compose up --build
+```
 
 1. Em **Editais**, aguarde a coleta inicial ou clique em **Disparar coleta**.
 2. Em **Monitoramento**, crie um perfil ativo com a palavra-chave `notebooks`, UF `SP` e faixa de R$ 400 mil a R$ 600 mil. Deixe a página aberta.
@@ -32,7 +40,7 @@ Abra [Radar de Editais](http://localhost:8080). A primeira execução baixa as i
 
 ```mermaid
 flowchart LR
-    A["Coleta manual ou agendada"] --> B["Fonte simulada e SHA-256"]
+    A["Coleta manual ou agendada"] --> B["PNCP ou fonte simulada e SHA-256"]
     B --> C["Fila de ingestão no RabbitMQ"]
     C --> D["Processamento idempotente"]
     D --> E["Transação no PostgreSQL"]
@@ -60,4 +68,4 @@ flowchart LR
 
 ## Próximas evoluções
 
-Integrar a fonte oficial do PNCP, validar automaticamente o fluxo RabbitMQ → PostgreSQL → SSE e definir os requisitos para uma eventual implantação pública.
+Ampliar a cobertura incremental do PNCP, validar automaticamente o fluxo RabbitMQ → PostgreSQL → SSE e definir os requisitos para uma eventual implantação pública.

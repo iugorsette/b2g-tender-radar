@@ -4,17 +4,22 @@
 
 Com Docker e Docker Compose, execute `docker compose up --build` na raiz. A interface e a API estão em `http://localhost:8080`. O [painel do RabbitMQ](http://localhost:15672) usa as credenciais locais `radar` / `radar-local`. O Flyway prepara o esquema no primeiro start. O PostgreSQL e o RabbitMQ mantêm seu estado em volumes do Compose.
 
-O primeiro build baixa imagens e dependências. Depois disso, a demonstração usa a fonte simulada. O Compose publica os serviços acessíveis pelo navegador apenas no loopback. A API atual é local e roda sem autenticação.
+O primeiro build baixa imagens e dependências. Por padrão a aplicação consulta o PNCP. O modo de demonstração funciona com os serviços locais e os dados simulados. O Compose publica os serviços acessíveis pelo navegador apenas no loopback. A API atual é local e roda sem autenticação.
 
 Copie [`.env.example`](../.env.example) para `.env` se quiser alterar a configuração abaixo. O arquivo `.env` é ignorado pelo Git. As variáveis também podem ser fornecidas pelo shell.
 
 | Variável | Padrão | Uso |
 | --- | --- | --- |
-| `RADAR_INGESTION_SOURCE` | `mock` | Fonte simulada. O modo `pncp` seleciona o esqueleto do adaptador HTTP. |
+| `RADAR_INGESTION_SOURCE` | `pncp` | Fonte oficial. Use `mock` para a demonstração offline. |
 | `RADAR_INGESTION_ENABLED` | `true` | Habilita o agendamento. A API de disparo manual continua disponível com `false`. |
 | `RADAR_INGESTION_INTERVAL_MS` | `300000` | Intervalo em milissegundos após o fim de uma coleta agendada. |
 | `RADAR_MOCK_COUNT` | `12` | Quantidade de editais simulados, entre 1 e 200. |
 | `RADAR_MOCK_STAGE` | `ORIGINAL` | Cenário inicial. Alternativas: `AMENDED` e `SUSPENDED`. |
+| `RADAR_PNCP_LOOKBACK_DAYS` | `3` | Janela inclusiva em dias no fuso de Brasília, entre 1 e 30. |
+| `RADAR_PNCP_MODALITIES` | `6,4` | Códigos de modalidade do PNCP separados por vírgula. Os padrões são pregão eletrônico e concorrência eletrônica. |
+| `RADAR_PNCP_UF` | vazia | UF passada à API oficial. Use, por exemplo, `SP` para recortar a coleta. |
+| `RADAR_PNCP_PAGE_SIZE` | `50` | Registros por página, de 10 a 50. |
+| `RADAR_PNCP_MAX_PAGES` | `2` | Páginas importadas por modalidade, de 1 a 20. No recorte limitado, uma consulta inicial identifica as últimas páginas. |
 
 Os demais padrões do backend, como o atraso inicial do agendamento, o intervalo da outbox e as retentativas, estão em [`application.yml`](../backend/src/main/resources/application.yml).
 
@@ -24,9 +29,9 @@ Todas as rotas abaixo usam o prefixo `/api/v1`.
 
 | Método | Rota | Entrada e retorno |
 | --- | --- | --- |
-| GET | `/tenders` | Filtros opcionais `q`, `uf`, `status`. Paginação com `page` a partir de 0 e `size` de 1 a 100 (padrão 12). Retorna `items`, `page`, `totalPages` e `totalItems`. |
+| GET | `/tenders` | Filtros opcionais `q`, `uf`, `status`. Paginação com `page` a partir de 0 e `size` de 1 a 100 (padrão 12). Retorna `items`, `page`, `totalPages`, `totalItems` e a fonte ativa em `source`. |
 | GET | `/tenders/{id}` | UUID do edital. Retorna `tender` e `versions`, ou `404`. |
-| POST | `/ingestion/trigger` | Aceita `stage` para o mock. Retorna `202` com `correlationId` e `published` após a confirmação do broker. Use `correlationId` para correlacionar os eventos do lote. |
+| POST | `/ingestion/trigger` | Aceita `stage` para o mock. Retorna `202` com `correlationId`, `published`, `truncated` (coleta parcial por limite ou falha na consulta) e `skipped` (registros inválidos), após a confirmação do broker. Use `correlationId` para correlacionar os eventos do lote. |
 | GET | `/profiles` | Lista os perfis no formato `{id, settings}`. |
 | POST | `/profiles` | Recebe o objeto de parâmetros do perfil em JSON e retorna `201` com `{id, settings}`. |
 | PUT | `/profiles/{id}` | Substitui os parâmetros do perfil, ou retorna `404`. |
@@ -36,11 +41,11 @@ Todas as rotas abaixo usam o prefixo `/api/v1`.
 | GET | `/ops/dlq` | `limit` de 1 a 100 (padrão 20). Retorna metadados e prévia das mensagens, que são recolocadas na fila. |
 | POST | `/ops/dlq/reprocess` | `limit` de 1 a 100 (padrão 1). Retorna `reprocessed` com a contagem de republicações confirmadas. O consumidor processa em seguida. |
 
-`status` aceita `PUBLISHED`, `AMENDED` e `SUSPENDED`. Nas respostas produzidas por `ApiErrors`, `detail` traz o motivo de validação ou falha. A coleta pode retornar `409` quando outra está em andamento, `503` quando o broker falha e `501` com o cliente HTTP ainda em esqueleto.
+`status` aceita `PUBLISHED`, `AMENDED` e `SUSPENDED`. Nas respostas produzidas por `ApiErrors`, `detail` traz o motivo de validação ou falha. A coleta pode retornar `409` quando outra está em andamento, `503` quando o broker falha e `502` quando uma falha no PNCP impede obter editais.
 
 ## Demonstração pela API
 
-Execute os comandos em um ambiente local com a fonte mock e o edital de notebooks no cenário original. Crie um perfil e filtre a lista:
+Para coletar dados reais, use `POST /api/v1/ingestion/trigger` sem `stage`. O exemplo abaixo usa a fonte mock, iniciada com `RADAR_INGESTION_SOURCE=mock docker compose up --build`, e o edital de notebooks no cenário original. Crie um perfil e filtre a lista:
 
 ```sh
 curl -fsS http://localhost:8080/api/v1/profiles \
@@ -67,7 +72,7 @@ Com a configuração padrão, o resultado esperado é um lote com `published: 12
 ```text
 id:<id-do-alerta>
 event:tender-alert
-data:{"id":"<id-do-alerta>","profileId":"<id-do-perfil>","profileName":"Tecnologia em SP","tenderId":"<id-do-edital>","tenderTitle":"Aquisição de notebooks para a rede municipal","status":"AMENDED","revision":2,"createdAt":"<data-hora-ISO>"}
+data:{"id":"<id-do-alerta>","profileId":"<id-do-perfil>","profileName":"Tecnologia em SP","tenderId":"<id-do-edital>","tenderTitle":"Aquisição de notebooks para a rede municipal","status":"AMENDED","revision":2,"createdAt":"<data-hora-ISO>","source":"MOCK"}
 ```
 
 Em um banco que já passou por outros cenários, muda também o número da revisão. Repetir o mesmo cenário deve preservar o histórico e a contagem de alertas daquele perfil.
@@ -106,7 +111,7 @@ docker run --rm --network b2g-tender-radar_default \
   sh -c 'cp -r /source /test && cd /test && mvn -B -ntp test'
 ```
 
-A suíte cobre os critérios de correspondência, publicação e retificação, suspensão, observações antigas, duplicidade de entrega (inclusive concorrente) e a persistência da outbox. A integração exercita a transação do consumidor com PostgreSQL. Para validar o caminho pelo RabbitMQ e SSE, use a demonstração acima ou o [passo a passo da interface](../README.md#experimente).
+A suíte cobre os critérios de correspondência, publicação e retificação, suspensão, observações antigas, duplicidade de entrega (inclusive concorrente) a persistência da outbox e a coleta paginada do PNCP com respostas HTTP simuladas. A integração exercita a transação do consumidor com PostgreSQL. Para validar o caminho pelo RabbitMQ e SSE, use a demonstração acima ou o [passo a passo da interface](../README.md#experimente).
 
 Para compilar a interface fora do Docker, use Node 24:
 

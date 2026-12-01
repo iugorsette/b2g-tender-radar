@@ -72,6 +72,12 @@ O alerta é persistido na transação que aplica a revisão. O evento Spring che
 
 A emissão ao vivo fica na memória da instância que tratou a revisão. O Compose usa uma instância do backend. A persistência mantém o histórico disponível, enquanto a reconexão recupera até os 50 registros mais recentes.
 
-## Integração planejada com o PNCP
+## Integração com o PNCP
 
-`PncpHttpTenderClient` é o esqueleto selecionado com `RADAR_INGESTION_SOURCE=pncp`. O disparo manual retorna `501` nesse modo. Para implementar o adaptador, o ponto de partida é `GET /api/consulta/v1/contratacoes/publicacao`, com intervalo de datas, modalidade e paginação. Será preciso considerar alterações após a publicação, validação e mapeamento em `TenderSnapshot`, além de verificar a chave canônica do Radar com amostras da fonte. [Manuais oficiais do PNCP](https://www.gov.br/pncp/pt-br/pncp/manuais)
+`PncpHttpTenderClient` consulta `GET /api/consulta/v1/contratacoes/atualizacao` para buscar publicações e atualizações na janela configurada. O cliente usa a data de Brasília, consulta cada modalidade separadamente e aplica timeouts. A primeira página informa o total. Quando há mais páginas do que o limite configurado, o Radar seleciona as últimas do recorte de atualização. Registros repetidos na coleta são deduplicados pelo número de controle.
+
+Uma resposta `204` representa ausência de registros. Registros incompatíveis com o snapshot são contabilizados em `skipped`. Em caso de falha em parte das consultas, o Radar conserva os dados válidos obtidos e informa coleta parcial. Quando uma falha deixa a coleta sem registros válidos, a API responde `502`. Esse recorte é configurável e pode deixar editais fora da coleta. Uma alteração no PNCP gera revisão no Radar quando muda algum campo acompanhado pelo snapshot.
+
+A migração V2 classifica os dados históricos como `MOCK`. Mantém chaves, hashes e snapshots anteriores compatíveis com reentregas. Os registros `PNCP` usam a chave `PNCP:<número de controle>` e guardam a referência, órgão e situação da fonte. A lista, o histórico recente de alertas e o SSE usam a fonte ativa. Editais antigos continuam acessíveis por ID e identificados como simulação.
+
+O link oficial segue `https://pncp.gov.br/app/editais/{cnpj}/{ano}/{sequencial}`, a partir do número de controle fornecido pelo PNCP. [API oficial de consulta](https://pncp.gov.br/api/consulta/swagger-ui/index.html) · [Manual PNCP](https://pncp.gov.br/manual/pt-br/latest/singlehtml/)

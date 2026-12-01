@@ -80,6 +80,7 @@ tbody tr:hover { background: #f9fbfd; }
 td small { display: block; margin-top: 4px; color: var(--muted); }
 .row-title { color: #183b55; font-weight: 700; text-decoration: none; }
 .row-title:hover { text-decoration: underline; }
+.source-link { display: inline-block; margin-top: 6px; font-size: .875rem; }
 .status, .connection { display: inline-flex; align-items: center; width: fit-content; padding: 4px 9px; border-radius: 12px; background: #eaf0f6; color: #47586b; font-size: .875rem; line-height: 1.2; font-weight: 640; white-space: nowrap; }
 .status.PUBLISHED, .connection.live { color: #075c50; background: #dff4ed; }
 .status.AMENDED { color: #82500a; background: #fdf0d6; }

@@ -3,6 +3,7 @@ import { inject, Injectable } from '@angular/core';
 
 export type TenderStatus = 'PUBLISHED' | 'AMENDED' | 'SUSPENDED';
 export type MockStage = '' | 'ORIGINAL' | 'AMENDED' | 'SUSPENDED';
+export type TenderSource = 'MOCK' | 'PNCP';
 
 export const statusLabel: Record<TenderStatus, string> = {
   PUBLISHED: 'Publicado', AMENDED: 'Retificado', SUSPENDED: 'Suspenso',
@@ -22,6 +23,10 @@ export interface Snapshot {
   uf: string;
   estimatedValue: number | null;
   sourceUrl: string | null;
+  source: TenderSource;
+  sourceId: string | null;
+  publisher: string | null;
+  sourceStatus: string | null;
 }
 
 export interface Tender {
@@ -46,6 +51,7 @@ export interface TenderPage {
   page: number;
   totalPages: number;
   totalItems: number;
+  source: TenderSource;
 }
 
 export interface ProfileSettings {
@@ -71,6 +77,7 @@ export interface TenderAlert {
   status: TenderStatus;
   revision: number;
   createdAt: string;
+  source: TenderSource;
 }
 
 export function errorMessage(error: unknown, fallback: string): string {
@@ -95,7 +102,7 @@ export class RadarApi {
   }
 
   collect(stage: MockStage) {
-    return this.http.post<{ correlationId: string; published: number }>(`${this.base}/ingestion/trigger`, null, {
+    return this.http.post<{ correlationId: string; published: number; truncated: boolean; skipped: number }>(`${this.base}/ingestion/trigger`, null, {
       params: stage ? { stage } : {},
     });
   }

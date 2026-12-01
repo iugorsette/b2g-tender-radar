@@ -1,6 +1,7 @@
 package br.com.tenderradar.api;
 
 import br.com.tenderradar.ingestion.IngestionService;
+import br.com.tenderradar.ingestion.TenderSourceClient;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.amqp.AmqpException;
@@ -38,8 +39,9 @@ class ApiErrors {
                 "O RabbitMQ não confirmou a operação. Tente novamente.");
     }
 
-    @ExceptionHandler(UnsupportedOperationException.class)
-    ProblemDetail unsupported(UnsupportedOperationException error) {
-        return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_IMPLEMENTED, error.getMessage());
+    @ExceptionHandler(TenderSourceClient.UpstreamUnavailable.class)
+    ProblemDetail sourceUnavailable(TenderSourceClient.UpstreamUnavailable error) {
+        log.warn("Falha na consulta à fonte de editais", error);
+        return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_GATEWAY, error.getMessage());
     }
 }

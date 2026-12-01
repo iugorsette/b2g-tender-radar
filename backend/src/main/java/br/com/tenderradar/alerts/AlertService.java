@@ -2,6 +2,8 @@ package br.com.tenderradar.alerts;
 
 import br.com.tenderradar.domain.tenders.Tender;
 import br.com.tenderradar.domain.tenders.TenderSnapshot;
+import br.com.tenderradar.domain.tenders.TenderSource;
+import br.com.tenderradar.ingestion.TenderSourceClient;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -13,12 +15,14 @@ public class AlertService {
     private final WatchProfileRepository profiles;
     private final TenderAlertRepository alerts;
     private final ApplicationEventPublisher events;
+    private final TenderSource source;
 
     public AlertService(WatchProfileRepository profiles, TenderAlertRepository alerts,
-                        ApplicationEventPublisher events) {
+                        ApplicationEventPublisher events, TenderSourceClient client) {
         this.profiles = profiles;
         this.alerts = alerts;
         this.events = events;
+        source = client.source();
     }
 
     public void recordMatches(Tender tender, TenderSnapshot snapshot) {
@@ -32,6 +36,6 @@ public class AlertService {
 
     @Transactional(readOnly = true)
     public List<TenderAlert.View> recent() {
-        return alerts.findTop50ByOrderByCreatedAtDescIdDesc().stream().map(TenderAlert::view).toList();
+        return alerts.findTop50BySourceOrderByCreatedAtDescIdDesc(source).stream().map(TenderAlert::view).toList();
     }
 }

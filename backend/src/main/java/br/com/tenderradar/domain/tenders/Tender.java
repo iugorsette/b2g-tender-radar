@@ -22,6 +22,11 @@ public class Tender {
     private BigDecimal estimatedValue;
     private String sourceUrl;
     @Enumerated(EnumType.STRING)
+    private TenderSource source;
+    private String sourceId;
+    private String publisher;
+    private String sourceStatus;
+    @Enumerated(EnumType.STRING)
     private TenderStatus status;
     private String contentHash;
     private int revision;
@@ -33,18 +38,22 @@ public class Tender {
     Tender(TenderSnapshot snapshot, String hash, Instant observedAt) {
         id = UUID.randomUUID();
         canonicalKey = snapshot.canonicalKey();
-        ibgeCode = snapshot.ibgeCode();
-        processNumber = snapshot.processNumber();
-        modality = snapshot.modality();
+        source = snapshot.source();
+        sourceId = snapshot.sourceId();
         apply(snapshot, hash, observedAt);
     }
 
     void apply(TenderSnapshot snapshot, String hash, Instant observedAt) {
+        ibgeCode = snapshot.ibgeCode();
+        processNumber = snapshot.processNumber();
+        modality = snapshot.modality();
         title = snapshot.title();
         description = snapshot.description();
         uf = snapshot.uf();
         estimatedValue = snapshot.estimatedValue();
         sourceUrl = snapshot.sourceUrl();
+        publisher = snapshot.publisher();
+        sourceStatus = snapshot.sourceStatus();
         status = TenderStatus.forSnapshot(snapshot, revision > 0);
         contentHash = hash;
         revision++;
@@ -57,10 +66,12 @@ public class Tender {
     }
 
     public TenderSnapshot snapshot() {
-        return new TenderSnapshot(ibgeCode, processNumber, modality, title, description, uf, estimatedValue, sourceUrl);
+        return new TenderSnapshot(ibgeCode, processNumber, modality, title, description, uf, estimatedValue,
+                sourceUrl, source, sourceId, publisher, sourceStatus);
     }
 
     public UUID id() { return id; }
+    public TenderSource source() { return source; }
     public String canonicalKey() { return canonicalKey; }
     public String title() { return title; }
     public TenderStatus status() { return status; }

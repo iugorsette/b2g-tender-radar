@@ -81,7 +81,9 @@
       @for (alert of alerts(); track alert.id) {
         <li>
           <div class="record-title">
-            <span [class]="'status ' + alert.status">{{ statusLabel[alert.status] }}</span>
+            <span [class]="'status ' + alert.status">
+              {{ alert.source === 'PNCP' && alert.status === 'SUSPENDED' ? 'Interrompido' : statusLabel[alert.status] }}
+            </span>
             <time [attr.datetime]="alert.createdAt">{{ alert.createdAt | date:'dd/MM HH:mm':'-0300' }}</time>
           </div>
           <a class="row-title" [routerLink]="['/tenders', alert.tenderId]">{{ alert.tenderTitle }}</a>

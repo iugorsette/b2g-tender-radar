@@ -2,6 +2,7 @@ package br.com.tenderradar.api;
 
 import br.com.tenderradar.alerts.ProfilesService;
 import br.com.tenderradar.domain.tenders.*;
+import br.com.tenderradar.ingestion.TenderSourceClient;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
@@ -31,15 +32,17 @@ public class TendersController {
         }
     }
 
-    public record Results(List<Summary> items, int page, int totalPages, long totalItems) {}
+    public record Results(List<Summary> items, int page, int totalPages, long totalItems, TenderSource source) {}
     public record Details(Summary tender, List<Version> versions) {}
 
     private final TenderRepository tenders;
     private final TenderVersionRepository versions;
+    private final TenderSource source;
 
-    public TendersController(TenderRepository tenders, TenderVersionRepository versions) {
+    public TendersController(TenderRepository tenders, TenderVersionRepository versions, TenderSourceClient client) {
         this.tenders = tenders;
         this.versions = versions;
+        source = client.source();
     }
 
     @GetMapping
@@ -51,9 +54,9 @@ public class TendersController {
                 || (state != null && !ProfilesService.UFS.contains(state))) {
             throw new IllegalArgumentException("Filtros ou paginação inválidos.");
         }
-        var results = tenders.search(q.strip().toLowerCase(Locale.ROOT), state, status, PageRequest.of(page, size));
+        var results = tenders.search(source, q.strip().toLowerCase(Locale.ROOT), state, status, PageRequest.of(page, size));
         return new Results(results.getContent().stream().map(Summary::of).toList(), page,
-                results.getTotalPages(), results.getTotalElements());
+                results.getTotalPages(), results.getTotalElements(), source);
     }
 
     @GetMapping("/{id}")

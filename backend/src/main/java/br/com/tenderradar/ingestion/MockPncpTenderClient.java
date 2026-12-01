@@ -1,6 +1,7 @@
 package br.com.tenderradar.ingestion;
 
 import br.com.tenderradar.domain.tenders.TenderSnapshot;
+import br.com.tenderradar.domain.tenders.TenderSource;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
@@ -10,7 +11,7 @@ import java.util.List;
 import java.util.stream.IntStream;
 
 @Component
-@ConditionalOnProperty(name = "radar.ingestion.source", havingValue = "mock", matchIfMissing = true)
+@ConditionalOnProperty(name = "radar.ingestion.source", havingValue = "mock")
 public class MockPncpTenderClient implements TenderSourceClient {
     public enum Stage { ORIGINAL, AMENDED, SUSPENDED }
 
@@ -59,8 +60,13 @@ public class MockPncpTenderClient implements TenderSourceClient {
     }
 
     @Override
-    public synchronized List<TenderSnapshot> fetch() {
-        return IntStream.range(0, count).mapToObj(index -> snapshot(index, stage)).toList();
+    public TenderSource source() {
+        return TenderSource.MOCK;
+    }
+
+    @Override
+    public synchronized Batch fetch() {
+        return new Batch(IntStream.range(0, count).mapToObj(index -> snapshot(index, stage)).toList(), false, 0);
     }
 
     private TenderSnapshot snapshot(int index, Stage current) {

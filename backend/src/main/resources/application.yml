@@ -28,12 +28,21 @@ spring:
           max-interval: 5s
 radar:
   ingestion:
-    source: mock
+    source: pncp
     enabled: true
     initial-delay-ms: 2000
     interval-ms: 300000
   mock:
     stage: ORIGINAL
     count: 12
+  pncp:
+    base-url: https://pncp.gov.br/api/consulta
+    lookback-days: ${RADAR_PNCP_LOOKBACK_DAYS:3}
+    modalities: ${RADAR_PNCP_MODALITIES:6,4}
+    uf: ${RADAR_PNCP_UF:}
+    page-size: ${RADAR_PNCP_PAGE_SIZE:50}
+    max-pages: ${RADAR_PNCP_MAX_PAGES:2}
+    connect-timeout: 5s
+    read-timeout: 30s
   outbox:
     interval-ms: 1000

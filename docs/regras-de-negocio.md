@@ -4,9 +4,15 @@ Este documento descreve o comportamento atual do Radar de Editais. A [arquitetur
 
 ## Coleta
 
-A coleta manual e o agendamento usam a mesma fonte. A fonte padrão simula 12 editais, com diferentes UFs, modalidades e faixas de valor. A coleta agendada inicia 2 segundos após o início do agendamento e repete 5 minutos após o fim de cada execução, com valores configuráveis. Dentro de uma instância, apenas uma coleta roda por vez. Um disparo manual concorrente retorna `409` e o agendamento concorrente deixa a execução em curso terminar.
+A coleta manual e o agendamento usam a mesma fonte. A fonte padrão consulta editais reais na API do PNCP. O modo mock simula 12 editais, com diferentes UFs, modalidades e faixas de valor. A coleta agendada inicia 2 segundos após o início do agendamento e repete 5 minutos após o fim de cada execução, com valores configuráveis. Dentro de uma instância, apenas uma coleta roda por vez. Um disparo manual concorrente retorna `409` e o agendamento concorrente deixa a execução em curso terminar.
 
 Cada coleta tem um `correlationId`, um horário de observação compartilhado pelo lote e um `eventId` por item publicado. O disparo manual responde `202` com a quantidade confirmada pelo RabbitMQ. A consulta pode exibir os resultados conforme as transações do consumidor forem confirmadas. Se a publicação falhar no meio do lote, os itens já confirmados podem ser processados. Uma nova coleta é segura para os itens cujo conteúdo já estiver atualizado.
+
+### Editais reais e origem
+
+O Radar importa pregões e concorrências eletrônicas atualizados nos últimos três dias de calendário por padrão, contando o dia atual. A [configuração](operacao.md#ambiente-local) controla o recorte. O detalhe exibe o órgão publicador, o número de controle, a situação informada no PNCP e o link oficial. Consulte a publicação e seus anexos para confirmar prazos, requisitos e situação. O órgão ou entidade que publica no PNCP é responsável pelos dados oficiais. [Perguntas e respostas do PNCP](https://www.gov.br/pncp/pt-br/pncp/perguntas-e-respostas)
+
+A listagem e os alertas mostram só a fonte ativa. Editais simulados e reais mantêm históricos próprios. Se o PNCP estiver indisponível, a coleta informa a falha e os editais oficiais já gravados permanecem disponíveis.
 
 ### Cenários da demonstração
 
@@ -20,9 +26,9 @@ Os demais editais mantêm seu conteúdo. O cenário selecionado manualmente vale
 
 ## Identidade e conteúdo do edital
 
-- A chave canônica tem o formato `ibgeCode:processNumber:modality`. O IBGE tem sete dígitos. Processo e modalidade usam maiúsculas, sem espaços nas extremidades, e rejeitam dois-pontos. A mesma chave mantém o UUID do edital. Uma chave diferente identifica outro edital.
-- Título, descrição e UF são obrigatórios. A UF do edital usa duas letras e é normalizada para maiúsculas. O valor estimado é opcional, usa reais com até duas casas decimais e deve ser não negativo. A URL também é opcional e, quando presente, exige prefixo HTTP ou HTTPS.
-- O SHA-256 considera, nesta ordem, IBGE, processo, modalidade, título, descrição, UF, valor e URL. Os campos passam pela normalização do snapshot, incluindo quebras de linha CRLF para LF na descrição e valor na escala de duas casas. Identificadores de entrega, horários e status calculado ficam fora do hash.
+- A chave canônica de um edital oficial é `PNCP:<número de controle>`. Assim, órgãos diferentes que usam o mesmo número de processo no mesmo município mantêm editais distintos. A fonte simulada preserva a chave `ibgeCode:processNumber:modality`. A mesma chave mantém o UUID do edital.
+- IBGE com sete dígitos, título, descrição e UF são obrigatórios. A UF do edital usa duas letras e é normalizada para maiúsculas. O valor estimado é opcional, usa reais com até duas casas decimais e deve ser não negativo. A URL também é opcional e, quando presente, exige prefixo HTTP ou HTTPS.
+- O SHA-256 considera, nesta ordem, IBGE, processo, modalidade, título, descrição, UF, valor e URL. Os campos passam pela normalização do snapshot, incluindo quebras de linha CRLF para LF na descrição e valor na escala de duas casas. Para o PNCP, o hash inclui também a fonte, o número de controle, o órgão e a situação oficial. Identificadores de entrega, horários e status calculado ficam fora do hash. Valores do PNCP com precisão maior são arredondados para centavos.
 
 ## Revisões e situações
 
@@ -39,17 +45,17 @@ A comparação temporal usa o momento da coleta. A regra descarta observações 
 
 | Situação | Regra |
 | --- | --- |
-| `PUBLISHED` | Primeira revisão com texto sem termos de suspensão ou revogação. |
-| `AMENDED` | Revisão posterior com texto sem esses termos. |
-| `SUSPENDED` | Qualquer revisão cujo título ou descrição acione a detecção de suspensão ou revogação. |
+| `PUBLISHED` | Primeira revisão sem indicação de interrupção na respectiva fonte. |
+| `AMENDED` | Revisão posterior sem indicação de interrupção na respectiva fonte. |
+| `SUSPENDED` | Qualquer revisão interrompida segundo a regra da fonte. |
 
-A classificação usa uma expressão regular sobre o texto sem acentos e em minúsculas. Ela reconhece termos como “suspenso”, “suspensão”, “revogado” e “revogação”. A situação representa a classificação do Radar. O texto é processado sem interpretação de contexto ou negação e pode gerar falsos positivos.
+No PNCP, suspensão, revogação e anulação entram no grupo de editais interrompidos. O detalhe preserva a situação oficial na origem. No modo mock, a classificação usa uma expressão regular sobre o texto sem acentos e em minúsculas. Ela reconhece termos como “suspenso”, “suspensão”, “revogado” e “revogação”. A situação representa a classificação do Radar. O texto é processado sem interpretação de contexto ou negação e pode gerar falsos positivos.
 
 ## Consulta e comparação
 
-- A listagem oferece uma busca por trecho no título, na descrição ou no número do processo. A busca ignora diferenças entre maiúsculas e minúsculas e distingue acentos. Os filtros de UF, situação e texto são combinados.
+- A listagem oferece uma busca por trecho no título, na descrição, no número do processo, no órgão ou no número de controle PNCP. A busca ignora diferenças entre maiúsculas e minúsculas e distingue acentos. Os filtros de UF, situação e texto são combinados.
 - A lista ordena pela data da última mudança de conteúdo, da mais recente para a mais antiga, com desempate pelo ID. Uma coleta sem novas revisões preserva essa ordem.
-- O detalhe apresenta o estado atual e as revisões da mais recente para a mais antiga. A comparação mostra mudanças de situação, título, descrição, valor, UF e URL. A interface inicia com as duas últimas versões e permite escolher outras.
+- O detalhe apresenta o estado atual e as revisões da mais recente para a mais antiga. A comparação mostra mudanças de situação, título, descrição, valor, UF, URL, órgão publicador e situação oficial. A interface inicia com as duas últimas versões e permite escolher outras.
 - Os snapshots são completos e imutáveis. O contador de revisão exibido ao usuário corresponde ao conteúdo. O campo técnico `@Version` também pode mudar ao registrar uma observação sem revisão nova.
 
 ## Perfis de monitoramento

@@ -12,7 +12,7 @@ import java.util.concurrent.locks.ReentrantLock;
 
 @Service
 public class IngestionService {
-    public record Result(UUID correlationId, int published) {}
+    public record Result(UUID correlationId, int published, boolean truncated, int skipped) {}
     public static class Busy extends RuntimeException {}
 
     private final TenderSourceClient source;
@@ -39,12 +39,12 @@ public class IngestionService {
             }
             var correlationId = UUID.randomUUID();
             var observedAt = Instant.now().truncatedTo(ChronoUnit.MICROS);
-            var snapshots = source.fetch();
-            for (var snapshot : snapshots) {
+            var batch = source.fetch();
+            for (var snapshot : batch.snapshots()) {
                 publisher.publishRaw(new RawTenderPublishedEvent(UUID.randomUUID(), correlationId,
                         hash.calculate(snapshot), observedAt, snapshot));
             }
-            return new Result(correlationId, snapshots.size());
+            return new Result(correlationId, batch.snapshots().size(), batch.truncated(), batch.skipped());
         } finally {
             collection.unlock();
         }

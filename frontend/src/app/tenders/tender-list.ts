@@ -68,10 +68,15 @@ export class TenderList {
     this.collecting.set(true);
     this.collectionError.set('');
     this.notice.set('');
-    this.api.collect(this.stage).pipe(takeUntilDestroyed(this.destroy)).subscribe({
+    this.api.collect(this.result()?.source === 'MOCK' ? this.stage : '').pipe(takeUntilDestroyed(this.destroy)).subscribe({
       next: result => {
         this.collecting.set(false);
-        this.notice.set(`${result.published} editais enviados para processamento.`);
+        const messages = [result.published === 0
+          ? 'Nenhum edital encontrado na coleta.'
+          : `${result.published} editais enviados para processamento.`];
+        if (result.truncated) messages.push('A coleta cobriu parte do recorte configurado.');
+        if (result.skipped) messages.push(`Registros com dados incompletos ou inválidos: ${result.skipped}.`);
+        this.notice.set(messages.join(' '));
         this.refresh?.unsubscribe();
         this.refresh = timer(400, 1500).pipe(takeUntilDestroyed(this.destroy)).subscribe(index => {
           if (!this.loading()) this.load(this.page, true);

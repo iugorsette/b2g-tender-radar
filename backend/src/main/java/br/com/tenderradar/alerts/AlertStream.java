@@ -1,5 +1,7 @@
 package br.com.tenderradar.alerts;
 
+import br.com.tenderradar.domain.tenders.TenderSource;
+import br.com.tenderradar.ingestion.TenderSourceClient;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionalEventListener;
@@ -12,6 +14,11 @@ import java.util.concurrent.ConcurrentHashMap;
 @Component
 public class AlertStream {
     private final Set<SseEmitter> emitters = ConcurrentHashMap.newKeySet();
+    private final TenderSource source;
+
+    public AlertStream(TenderSourceClient client) {
+        source = client.source();
+    }
 
     public SseEmitter connect() {
         var emitter = new SseEmitter(0L);
@@ -25,6 +32,9 @@ public class AlertStream {
 
     @TransactionalEventListener
     void publish(TenderAlert.View alert) {
+        if (alert.source() != source) {
+            return;
+        }
         for (var emitter : emitters) {
             send(emitter, SseEmitter.event().name("tender-alert").id(alert.id().toString()).data(alert));
         }

@@ -13,12 +13,15 @@ public interface TenderRepository extends JpaRepository<Tender, UUID> {
 
     @Query("""
             select t from Tender t
-            where (:uf is null or t.uf = :uf)
+            where t.source = :source
+              and (:uf is null or t.uf = :uf)
               and (:status is null or t.status = :status)
               and (:term = '' or locate(:term, lower(t.title)) > 0
                    or locate(:term, lower(t.description)) > 0
-                   or locate(:term, lower(t.processNumber)) > 0)
+                   or locate(:term, lower(t.processNumber)) > 0
+                   or locate(:term, t.sourceId) > 0
+                   or locate(:term, lower(t.publisher)) > 0)
             order by t.updatedAt desc, t.id
             """)
-    Page<Tender> search(String term, String uf, TenderStatus status, Pageable pageable);
+    Page<Tender> search(TenderSource source, String term, String uf, TenderStatus status, Pageable pageable);
 }

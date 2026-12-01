@@ -13,6 +13,8 @@ const fields: { key: keyof Snapshot; label: string }[] = [
   { key: 'estimatedValue', label: 'Valor estimado' },
   { key: 'uf', label: 'UF' },
   { key: 'sourceUrl', label: 'URL de origem' },
+  { key: 'publisher', label: 'Órgão publicador' },
+  { key: 'sourceStatus', label: 'Situação no PNCP' },
 ];
 
 @Component({

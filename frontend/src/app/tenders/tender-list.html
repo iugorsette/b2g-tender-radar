@@ -1,19 +1,25 @@
 <header class="page-header">
   <div>
     <h1>Editais</h1>
-    <p>Acompanhe oportunidades e mudanças nas compras públicas.</p>
+    @if (result()?.source === 'PNCP') {
+      <p>Editais coletados do Portal Nacional de Contratações Públicas. Consulte a fonte oficial em cada edital.</p>
+    } @else if (result()?.source === 'MOCK') {
+      <p>Modo demonstração com editais simulados.</p>
+    }
   </div>
   <div class="collection-actions">
-    <label class="field">Cenário da coleta
+    @if (result()?.source === 'MOCK') {
+      <label class="field">Cenário da coleta
       <select aria-label="Cenário da coleta" [(ngModel)]="stage" [disabled]="collecting()">
         <option value="">Atual</option>
         <option value="ORIGINAL">Original</option>
         <option value="AMENDED">Retificação de exemplo</option>
         <option value="SUSPENDED">Suspensão de exemplo</option>
       </select>
-    </label>
+      </label>
+    }
     <button class="primary" type="button" (click)="collect()" [disabled]="collecting()">
-      {{ collecting() ? 'Enviando…' : 'Disparar coleta' }}
+      {{ collecting() ? 'Coletando…' : result()?.source === 'PNCP' ? 'Coletar do PNCP' : 'Disparar coleta' }}
     </button>
   </div>
 </header>
@@ -23,7 +29,7 @@
 
 <form class="panel filters" (ngSubmit)="applyFilters()">
   <label class="field search-field">Busca
-    <input name="query" type="search" [(ngModel)]="query" maxlength="200" placeholder="Objeto, descrição ou nº do processo">
+    <input name="query" type="search" [(ngModel)]="query" maxlength="200" placeholder="Objeto, órgão ou nº do processo">
   </label>
   <label class="field">UF
     <select aria-label="UF" name="uf" [(ngModel)]="uf">
@@ -36,7 +42,7 @@
       <option value="">Todas</option>
       <option value="PUBLISHED">Publicado</option>
       <option value="AMENDED">Retificado</option>
-      <option value="SUSPENDED">Suspenso</option>
+      <option value="SUSPENDED">{{ result()?.source === 'PNCP' ? 'Interrompido' : 'Suspenso' }}</option>
     </select>
   </label>
   <div class="form-actions">
@@ -67,9 +73,16 @@
                 <td>
                   <a class="row-title" [routerLink]="['/tenders', tender.id]">{{ tender.snapshot.title }}</a>
                   <small>{{ tender.snapshot.processNumber }} · {{ tender.snapshot.modality }}</small>
+                  @if (tender.snapshot.publisher) { <small>{{ tender.snapshot.publisher }}</small> }
+                  @if (tender.snapshot.source === 'PNCP') {
+                    <a class="source-link" [href]="tender.snapshot.sourceUrl" target="_blank" rel="noopener noreferrer"
+                      [attr.aria-label]="'Abrir edital ' + tender.snapshot.sourceId + ' no PNCP'">Abrir no PNCP</a>
+                  }
                 </td>
                 <td>{{ tender.snapshot.uf }}</td>
-                <td><span [class]="'status ' + tender.status">{{ statusLabel[tender.status] }}</span></td>
+                <td><span [class]="'status ' + tender.status">
+                  {{ tender.status === 'SUSPENDED' && tender.snapshot.sourceStatus ? tender.snapshot.sourceStatus : statusLabel[tender.status] }}
+                </span></td>
                 <td class="nowrap">{{ tender.snapshot.estimatedValue === null ? '—' : (tender.snapshot.estimatedValue | currency:'BRL') }}</td>
                 <td class="nowrap">{{ tender.updatedAt | date:'dd/MM/yyyy HH:mm':'-0300' }}</td>
               </tr>
