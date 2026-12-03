@@ -3,6 +3,7 @@ import { Component, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
+import { Subscription } from 'rxjs';
 import { errorMessage, Profile, RadarApi, statusLabel, TenderAlert } from '../shared/radar-api';
 
 function blank() {
@@ -20,6 +21,7 @@ function terms(value: string): string[] {
 export class Profiles {
   private readonly api = inject(RadarApi);
   private readonly destroy = inject(DestroyRef);
+  private profileRequest?: Subscription;
   readonly profiles = signal<Profile[]>([]);
   readonly alerts = signal<TenderAlert[]>([]);
   readonly editor = signal(false);
@@ -97,8 +99,9 @@ export class Profiles {
   }
 
   private loadProfiles(): void {
+    this.profileRequest?.unsubscribe();
     this.loading.set(true);
-    this.api.profiles().pipe(takeUntilDestroyed(this.destroy)).subscribe({
+    this.profileRequest = this.api.profiles().pipe(takeUntilDestroyed(this.destroy)).subscribe({
       next: profiles => {
         this.profiles.set(profiles);
         this.profileError.set('');

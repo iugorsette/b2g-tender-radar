@@ -1,5 +1,6 @@
 import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
+import { QueryCache } from './query-cache';
 
 export type TenderStatus = 'PUBLISHED' | 'AMENDED' | 'SUSPENDED';
 export type TenderSort = 'recent' | 'oldest';
@@ -91,12 +92,15 @@ export function errorMessage(error: unknown, fallback: string): string {
 export class RadarApi {
   private readonly http = inject(HttpClient);
   private readonly base = '/api/v1';
+  private readonly tenderCache = new QueryCache<TenderPage>();
+  private readonly profileCache = new QueryCache<Profile[]>();
 
-  tenders(q: string, uf: string, status: string, page: number, sort: TenderSort) {
+  tenders(q: string, uf: string, status: string, page: number, sort: TenderSort, refresh = false) {
     let params = new HttpParams().set('q', q).set('page', page).set('size', tenderPageSize).set('sort', sort);
     if (uf) params = params.set('uf', uf);
     if (status) params = params.set('status', status);
-    return this.http.get<TenderPage>(`${this.base}/tenders`, { params });
+    return this.tenderCache.get(params.toString(),
+      () => this.http.get<TenderPage>(`${this.base}/tenders`, { params }), refresh);
   }
 
   tender(id: string) {
@@ -104,22 +108,24 @@ export class RadarApi {
   }
 
   collect(stage: MockStage) {
-    return this.http.post<{ correlationId: string; published: number; truncated: boolean; skipped: number }>(`${this.base}/ingestion/trigger`, null, {
+    const request = this.http.post<{ correlationId: string; published: number; truncated: boolean; skipped: number }>(`${this.base}/ingestion/trigger`, null, {
       params: stage ? { stage } : {},
     });
+    return this.tenderCache.invalidateAfter(request);
   }
 
   profiles() {
-    return this.http.get<Profile[]>(`${this.base}/profiles`);
+    return this.profileCache.get('profiles', () => this.http.get<Profile[]>(`${this.base}/profiles`));
   }
 
   saveProfile(settings: ProfileSettings, id: string | null) {
-    return id ? this.http.put<Profile>(`${this.base}/profiles/${id}`, settings)
+    const request = id ? this.http.put<Profile>(`${this.base}/profiles/${id}`, settings)
       : this.http.post<Profile>(`${this.base}/profiles`, settings);
+    return this.profileCache.invalidateAfter(request);
   }
 
   deleteProfile(id: string) {
-    return this.http.delete<void>(`${this.base}/profiles/${id}`);
+    return this.profileCache.invalidateAfter(this.http.delete<void>(`${this.base}/profiles/${id}`));
   }
 
   alerts() {

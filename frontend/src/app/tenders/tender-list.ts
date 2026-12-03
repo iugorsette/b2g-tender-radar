@@ -82,7 +82,7 @@ export class TenderList {
     const state = this.listState;
     this.loading.set(!quiet);
     if (!quiet) this.listError.set('');
-    this.request = this.api.tenders(state.query, state.uf, state.status, state.page, state.sort)
+    this.request = this.api.tenders(state.query, state.uf, state.status, state.page, state.sort, quiet)
       .pipe(takeUntilDestroyed(this.destroy)).subscribe({
         next: result => {
           const lastPage = Math.max(0, result.totalPages - 1);
@@ -117,7 +117,7 @@ export class TenderList {
         this.notice.set(messages.join(' '));
         this.refresh?.unsubscribe();
         this.refresh = timer(400, 1500).pipe(takeUntilDestroyed(this.destroy)).subscribe(index => {
-          if (!this.loading()) this.load(true);
+          if (!this.request || this.request.closed) this.load(true);
           if (index === 3) this.refresh?.unsubscribe();
         });
       },

@@ -43,6 +43,12 @@ Todas as rotas abaixo usam o prefixo `/api/v1`.
 
 `status` aceita `PUBLISHED`, `AMENDED` e `SUSPENDED`. Nas respostas produzidas por `ApiErrors`, `detail` traz o motivo de validação ou falha. A coleta pode retornar `409` quando outra está em andamento, `503` quando o broker falha e `502` quando uma falha no PNCP impede obter editais.
 
+## Cache de listagens
+
+A interface guarda as listas de editais e perfis em memória por até 20 segundos. Cada combinação de busca, filtros, ordenação e página tem sua própria entrada. A coleta manual invalida a lista de editais e as verificações seguintes consultam o servidor para acompanhar o processamento. Criar, editar ou excluir um perfil invalida a sua listagem.
+
+O detalhe de um edital e o histórico de alertas são consultados diretamente na API. A conexão SSE continua ativa na tela de monitoramento e recupera os alertas recentes ao reconectar.
+
 ## Demonstração pela API
 
 Para coletar dados reais, use `POST /api/v1/ingestion/trigger` sem `stage`. O exemplo abaixo usa a fonte mock, iniciada com `RADAR_INGESTION_SOURCE=mock docker compose up --build`, e o edital de notebooks no cenário original. Crie um perfil e filtre a lista:
