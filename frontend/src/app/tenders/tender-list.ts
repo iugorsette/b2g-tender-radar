@@ -1,10 +1,10 @@
 import { CurrencyPipe, DatePipe } from '@angular/common';
-import { Component, DestroyRef, inject, signal } from '@angular/core';
+import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Subscription, timer } from 'rxjs';
-import { errorMessage, MockStage, RadarApi, states, statusLabel, TenderPage, TenderSort, TenderStatus } from '../shared/radar-api';
+import { errorMessage, MockStage, RadarApi, states, statusLabel, Tender, TenderPage, TenderSort, TenderStatus } from '../shared/radar-api';
 import {
   initialTenderListState, readTenderListState, restoreTenderListState, saveTenderListState, tenderListParams, TenderListState,
 } from './tender-list-state';
@@ -20,21 +20,25 @@ export class TenderList {
   private readonly router = inject(Router);
   private request?: Subscription;
   private refresh?: Subscription;
+  private readonly listState = signal(initialTenderListState);
 
   readonly states = states;
-  readonly statusLabel = statusLabel;
   readonly result = signal<TenderPage | null>(null);
   readonly loading = signal(true);
   readonly collecting = signal(false);
   readonly notice = signal('');
   readonly listError = signal('');
   readonly collectionError = signal('');
+  readonly filtersOpen = signal(false);
+  readonly activeFilterCount = computed(() => {
+    const { uf, status, sort } = this.listState();
+    return Number(!!uf) + Number(!!status) + Number(sort !== 'recent');
+  });
   query = '';
   uf = '';
   status: TenderStatus | '' = '';
   sort: TenderSort = 'recent';
   stage: MockStage = '';
-  private listState = initialTenderListState;
 
   constructor() {
     this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroy)).subscribe(params => {
@@ -42,18 +46,20 @@ export class TenderList {
         void this.navigate(restoreTenderListState(), true);
         return;
       }
-      this.listState = readTenderListState(params);
-      const { query, uf, status, sort } = this.listState;
+      const state = readTenderListState(params);
+      this.listState.set(state);
+      const { query, uf, status, sort } = state;
       this.query = query;
       this.uf = uf;
       this.status = status;
       this.sort = sort;
-      saveTenderListState(this.listState);
+      saveTenderListState(state);
       this.load();
     });
   }
 
   applyFilters(): void {
+    this.filtersOpen.set(false);
     const query = this.query.trim();
     void this.navigate({ query, uf: this.uf, status: this.status, sort: this.sort, page: 0 })
       .then(changed => {
@@ -61,14 +67,24 @@ export class TenderList {
       });
   }
 
-  clearFilters(): void {
+  clearFilters(filterToggle: HTMLButtonElement): void {
     this.query = this.uf = this.status = '';
     this.sort = 'recent';
+    if (this.filtersOpen()) filterToggle.focus();
     this.applyFilters();
   }
 
-  goToPage(page: number): void {
-    void this.navigate({ ...this.listState, page });
+  goToPage(page: number, resultsTitle: HTMLHeadingElement): void {
+    void this.navigate({ ...this.listState(), page }).then(changed => {
+      if (changed) resultsTitle.focus();
+    });
+  }
+
+  tenderStatus(tender: Tender): string {
+    if (tender.status === 'SUSPENDED' && tender.snapshot.sourceStatus) {
+      return tender.snapshot.sourceStatus;
+    }
+    return statusLabel[tender.status];
   }
 
   private navigate(state: TenderListState, replaceUrl = false): Promise<boolean> {
@@ -79,7 +95,7 @@ export class TenderList {
 
   private load(quiet = false): void {
     this.request?.unsubscribe();
-    const state = this.listState;
+    const state = this.listState();
     this.loading.set(!quiet);
     if (!quiet) this.listError.set('');
     this.request = this.api.tenders(state.query, state.uf, state.status, state.page, state.sort, quiet)
