@@ -2,46 +2,51 @@
 @if (loading()) { <p class="empty" role="status">Carregando edital…</p> }
 @if (error()) { <p class="feedback error" role="alert">{{ error() }}</p> }
 @if (data(); as detail) {
-  <header class="page-header">
+  @let tender = detail.tender;
+  @let snapshot = tender.snapshot;
+  <header class="page-header tender-detail-header">
     <div>
-      <p class="overline">{{ detail.tender.snapshot.modality }} · {{ detail.tender.snapshot.uf }}</p>
-      <h1>{{ detail.tender.snapshot.title }}</h1>
-      <p>Processo {{ detail.tender.snapshot.processNumber }}</p>
+      <p class="overline">{{ snapshot.modality }} · {{ snapshot.uf }}</p>
+      <h1>Processo <span class="identifier">{{ snapshot.processNumber }}</span></h1>
+      @if (snapshot.source === 'PNCP') {
+        <p>Número de controle PNCP <span class="identifier">{{ snapshot.sourceId }}</span></p>
+      }
+      <dl class="metadata tender-key-data">
+        <div><dt>Situação no Radar</dt><dd><span [class]="'status ' + tender.status">
+          {{ tender.status === 'SUSPENDED' && snapshot.source === 'PNCP' ? 'Interrompido' : statusLabel[tender.status] }}
+        </span></dd></div>
+        <div><dt>Valor estimado</dt>
+          <dd class="tabular">{{ (snapshot.estimatedValue | currency:'BRL') ?? 'Não informado' }}</dd></div>
+      </dl>
     </div>
-    <span [class]="'status ' + detail.tender.status">
-      {{ detail.tender.status === 'SUSPENDED' && detail.tender.snapshot.sourceStatus
-        ? detail.tender.snapshot.sourceStatus : statusLabel[detail.tender.status] }}
-    </span>
+    @if (snapshot.source === 'PNCP' && snapshot.sourceUrl; as sourceUrl) {
+      <a class="action-link primary" [href]="sourceUrl" target="_blank" rel="noopener noreferrer">
+        Abrir edital no PNCP
+      </a>
+    }
   </header>
 
   <section class="panel detail-panel" aria-labelledby="object-heading">
     <h2 id="object-heading">Objeto do edital</h2>
-    <p class="preserve-lines">{{ detail.tender.snapshot.description }}</p>
-    <dl class="metadata">
-      <div><dt>Valor estimado</dt>
-        <dd>{{ detail.tender.snapshot.estimatedValue === null ? '—' : (detail.tender.snapshot.estimatedValue | currency:'BRL') }}</dd></div>
-      <div><dt>Código IBGE</dt><dd>{{ detail.tender.snapshot.ibgeCode }}</dd></div>
-      <div><dt>Atualizado no Radar</dt><dd>{{ detail.tender.updatedAt | date:'dd/MM/yyyy HH:mm':'-0300' }}</dd></div>
-      @if (detail.tender.snapshot.sourceStatus; as status) {
-        <div><dt>Situação no PNCP</dt><dd>{{ status }}</dd></div>
-      }
-    </dl>
+    <p class="preserve-lines">{{ snapshot.description }}</p>
   </section>
 
-  <section class="panel detail-panel" aria-labelledby="source-heading">
-    <h2 id="source-heading">Origem das informações</h2>
-    @if (detail.tender.snapshot.source === 'PNCP') {
-      <p>O Radar organiza dados publicados no Portal Nacional de Contratações Públicas (PNCP).
-        Confirme os prazos, os requisitos e a situação no edital e nos anexos publicados pelo órgão responsável.</p>
-      <dl class="metadata">
-        <div><dt>Órgão publicador</dt><dd>{{ detail.tender.snapshot.publisher || 'Não informado pelo PNCP' }}</dd></div>
-        <div><dt>Número de controle PNCP</dt><dd>{{ detail.tender.snapshot.sourceId }}</dd></div>
-        <div><dt>Publicação oficial</dt><dd>
-          <a [href]="detail.tender.snapshot.sourceUrl" target="_blank" rel="noopener noreferrer">Abrir edital no PNCP</a>
-        </dd></div>
-      </dl>
+  <section class="panel detail-panel" aria-labelledby="summary-heading">
+    <h2 id="summary-heading">Dados do edital</h2>
+    <dl class="metadata tender-summary">
+      @if (snapshot.source === 'PNCP') {
+        <div class="official-reference"><dt>Órgão publicador</dt><dd>{{ snapshot.publisher || 'Não informado pelo PNCP' }}</dd></div>
+        <div><dt>Situação no PNCP</dt><dd>{{ snapshot.sourceStatus || 'Não informada pelo PNCP' }}</dd></div>
+      }
+      <div><dt>Código IBGE</dt><dd class="identifier">{{ snapshot.ibgeCode }}</dd></div>
+      <div><dt>Atualizado no Radar</dt><dd>
+        <time [attr.datetime]="tender.updatedAt">{{ tender.updatedAt | date:'dd/MM/yyyy HH:mm':'-0300' }}</time>
+      </dd></div>
+    </dl>
+    @if (snapshot.source === 'PNCP') {
+      <p class="source-note">O Radar organiza os dados do PNCP. Confirme prazos, requisitos e anexos na publicação oficial do órgão responsável.</p>
     } @else {
-      <p>Dados simulados para demonstração do Radar.</p>
+      <p class="source-note">Dados simulados para demonstração do Radar.</p>
     }
   </section>
 
@@ -50,7 +55,7 @@
     <ul class="revision-list">
       @for (version of detail.versions; track version.revision) {
         <li>
-          <strong>Versão {{ version.revision }}</strong>
+          <strong class="tabular">Versão {{ version.revision }}</strong>
           <span [class]="'status ' + version.status">
             {{ version.status === 'SUSPENDED' && version.snapshot.sourceStatus ? version.snapshot.sourceStatus : statusLabel[version.status] }}
           </span>

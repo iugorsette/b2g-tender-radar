@@ -18,9 +18,11 @@
         </select>
       </label>
     }
-    <button class="secondary" type="button" (click)="collect()" [disabled]="collecting()">
+    <button class="secondary collection-button" type="button" (click)="collect()" [disabled]="collecting()"
+      [attr.aria-busy]="collecting()">
       {{ collecting() ? 'Coletando…' : result()?.source === 'PNCP' ? 'Coletar do PNCP' : 'Disparar coleta' }}
     </button>
+    <span class="visually-hidden" role="status">{{ collecting() ? 'Coleta em andamento' : '' }}</span>
   </div>
 </header>
 
@@ -101,7 +103,7 @@
                   <a class="row-title tender-title" [routerLink]="['/tenders', tender.id]"
                     queryParamsHandling="preserve">{{ tender.snapshot.title }}</a>
                   <small>{{ tender.snapshot.publisher || tender.snapshot.modality }}</small>
-                  <small><span class="tender-process">{{ tender.snapshot.processNumber }}</span>
+                  <small><span class="identifier">{{ tender.snapshot.processNumber }}</span>
                     @if (tender.snapshot.publisher) { · {{ tender.snapshot.modality }} }
                   </small>
                 </td>

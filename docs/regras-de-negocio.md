@@ -57,10 +57,13 @@ No PNCP, suspensão, revogação e anulação entram no grupo de editais interro
 - A lista ordena pela data da última mudança de conteúdo, da mais recente para a mais antiga por padrão. É possível inverter essa ordem. O ID desempata datas iguais, e uma coleta sem novas revisões preserva a ordem.
 - A tela grava a última busca, UF, situação, ordenação e página no navegador. Um link com parâmetros abre a consulta indicada na URL. Ao abrir um edital e voltar, a lista mantém a consulta e a página.
 - Em telas estreitas, a lista usa cartões com órgão, UF, situação, valor e data da última atualização no Radar. As opções de UF, situação e ordenação ficam no botão **Filtros**. A ação **Abrir edital no PNCP** aparece no detalhe.
+- O detalhe usa o número do processo no cabeçalho e apresenta o objeto completo em uma seção própria. O atalho do PNCP fica no topo dos editais oficiais. A situação do PNCP e a classificação do Radar aparecem com rótulos próprios.
 - O detalhe apresenta o estado atual e as revisões da mais recente para a mais antiga. A comparação mostra mudanças de situação, título, descrição, valor, UF, URL, órgão publicador e situação oficial. A interface inicia com as duas últimas versões e permite escolher outras.
 - Os snapshots são completos e imutáveis. O contador de revisão exibido ao usuário corresponde ao conteúdo. O campo técnico `@Version` também pode mudar ao registrar uma observação sem revisão nova.
 
 ## Perfis de monitoramento
+
+Em telas estreitas, **Notificações** e **Perfis** têm acessos separados. **Novo perfil** abre o formulário dentro de **Perfis**, com foco no campo **Nome**. Em telas largas, as duas seções aparecem lado a lado.
 
 - Um perfil tem nome, estado ativo ou inativo, palavras-chave, UFs e limites de valor opcionais. O nome é obrigatório e tem até 120 caracteres. A API recebe listas de até 30 palavras-chave de até 80 caracteres e até 27 UFs válidas.
 - Palavras-chave são normalizadas sem caixa ou acentos e sem espaços nas extremidades. UFs usam maiúsculas. As listas são deduplicadas.

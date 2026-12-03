@@ -10,6 +10,7 @@ Use este guia antes de alterar código, migrar dados ou ajustar comportamento. E
 - Use uma nova migração Flyway para alterações de esquema. Preserve as migrações aplicadas e valide a evolução sobre um banco com registros existentes. O Hibernate continua responsável pela validação.
 - Mantenha regras de elegibilidade e integridade no backend. Validação Angular serve para feedback imediato. Ao alterar a API, confira também os modelos e o cliente em `shared/radar-api.ts`.
 - No Angular, mantenha componentes standalone, Signals para estado local e o encerramento das requisições e conexões no ciclo de vida da tela. Preserve estados de carregamento, vazio e erro e confira os rótulos dos controles.
+- Use os tokens de estado em `frontend/src/styles.css` para cores de situação, conexão e feedback. Mantenha os rótulos textuais e aplique `.tabular` a valores e contadores e `.identifier` a números de processo, controle PNCP e códigos IBGE.
 - Atualize a documentação e os testes atingidos quando mudar um comportamento. Se o código divergir dos documentos, reproduza o caso, explicite qual regra está em discussão e corrija a fonte adequada. Use o roteiro privado para anotações de trabalho.
 
 ## Invariantes antes de entregar

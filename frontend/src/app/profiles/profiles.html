@@ -1,80 +1,94 @@
-<header class="page-header">
+<header class="page-header monitor-header">
   <div>
     <h1>Monitoramento</h1>
     <p>Crie perfis para receber alertas de publicação e retificação.</p>
   </div>
-  <button class="primary" type="button" (click)="edit()" [disabled]="saving()">Novo perfil</button>
+  @if (!editor()) {
+    <button #newProfile class="primary" type="button" (click)="edit()" [disabled]="saving()">Novo perfil</button>
+  }
 </header>
 
-<div class="monitor-columns">
-  <div class="stack">
-    @if (editor()) {
-      <section class="panel detail-panel" aria-labelledby="editor-heading">
-        <h2 id="editor-heading">{{ selectedId() ? 'Editar perfil' : 'Novo perfil' }}</h2>
-        <form class="profile-form" (ngSubmit)="save()">
-          <label class="field">Nome
-            <input name="name" [(ngModel)]="draft.name" maxlength="120" required placeholder="Ex.: Tecnologia nas escolas">
-          </label>
-          <label class="field">Palavras-chave
-            <input name="keywords" [(ngModel)]="draft.keywords" placeholder="notebooks, fibra óptica">
-            <small>Use vírgulas para separar os termos. Basta uma palavra-chave corresponder.</small>
-          </label>
-          <label class="field">UFs
-            <input name="ufs" [(ngModel)]="draft.ufs" placeholder="SP, MG, PR">
-            <small>Separe as siglas por vírgula. Em branco, monitora todas as UFs.</small>
-          </label>
-          <div class="comparison">
-            <label class="field">Valor mínimo (R$)
-              <input type="number" name="minValue" [(ngModel)]="draft.minValue" min="0" step="0.01" placeholder="Sem mínimo">
-            </label>
-            <label class="field">Valor máximo (R$)
-              <input type="number" name="maxValue" [(ngModel)]="draft.maxValue" min="0" step="0.01" placeholder="Sem máximo">
-            </label>
-          </div>
-          <label class="checkbox"><input type="checkbox" name="active" [(ngModel)]="draft.active"> Perfil ativo</label>
-          @if (formError()) { <p class="feedback error" role="alert">{{ formError() }}</p> }
-          <div class="form-actions">
-            <button class="secondary" type="button" [disabled]="saving()" (click)="editor.set(false)">Cancelar</button>
-            <button class="primary" type="submit" [disabled]="saving()">Salvar perfil</button>
-          </div>
-        </form>
-      </section>
-    }
-    <section class="panel" aria-labelledby="profiles-heading">
-      <div class="panel-header"><h2 id="profiles-heading">Perfis</h2></div>
-      @if (profileError()) { <p class="feedback error" role="alert">{{ profileError() }}</p> }
-      @if (loading()) {
-        <p class="empty" role="status">Carregando perfis…</p>
-      } @else {
-        <ul class="record-list">
-          @for (profile of profiles(); track profile.id) {
-            <li>
-              <div class="record-title">
-                <strong>{{ profile.settings.name }}</strong>
-                <span [class]="'status ' + (profile.settings.active ? 'PUBLISHED' : 'inactive')">
-                  {{ profile.settings.active ? 'Ativo' : 'Inativo' }}
-                </span>
-              </div>
-              <p>{{ profile.settings.keywords.join(', ') || 'Todas as palavras-chave' }} · {{ profile.settings.ufs.join(', ') || 'Todas as UFs' }}</p>
-              @if (profile.settings.minValue !== null || profile.settings.maxValue !== null) {
-                <p>{{ (profile.settings.minValue | currency:'BRL') ?? 'Sem mínimo' }} a
-                  {{ (profile.settings.maxValue | currency:'BRL') ?? 'sem máximo' }}</p>
-              }
-              <div class="form-actions">
-                <button class="secondary" type="button" [disabled]="saving()" (click)="edit(profile)">Editar</button>
-                <button class="danger" type="button" [disabled]="saving()" (click)="remove(profile)">Excluir</button>
-              </div>
-            </li>
-          } @empty { <li class="empty">Você ainda não criou perfis de monitoramento.</li> }
-        </ul>
-      }
-    </section>
-  </div>
+<div class="monitor-switch" role="group" aria-label="Seções do monitoramento">
+  <button class="secondary" type="button" aria-controls="alerts-panel" [attr.aria-pressed]="activePanel() === 'alerts'"
+    (click)="activePanel.set('alerts')">Notificações</button>
+  <button class="secondary" type="button" aria-controls="profiles-panel" [attr.aria-pressed]="activePanel() === 'profiles'"
+    (click)="activePanel.set('profiles')">Perfis</button>
+</div>
 
-  <section class="panel" aria-labelledby="alerts-heading">
+<div class="monitor-columns">
+  <section class="panel" id="profiles-panel" aria-labelledby="profiles-heading" [class.mobile-active]="activePanel() === 'profiles'">
+    <div class="panel-header"><h2 id="profiles-heading">Perfis</h2></div>
+
+    @if (editor()) {
+      <form class="profile-form profile-editor" aria-labelledby="editor-heading" (ngSubmit)="save()">
+        <h3 id="editor-heading">{{ selectedId() ? 'Editar perfil' : 'Novo perfil' }}</h3>
+        <label class="field">Nome
+          <input #profileName name="name" [(ngModel)]="draft.name" maxlength="120" required placeholder="Ex.: Tecnologia nas escolas">
+        </label>
+        <label class="field">Palavras-chave
+          <input name="keywords" [(ngModel)]="draft.keywords" placeholder="notebooks, fibra óptica">
+          <small>Separe por vírgulas. Basta um termo corresponder.</small>
+        </label>
+        <label class="field">UFs
+          <input name="ufs" [(ngModel)]="draft.ufs" placeholder="SP, MG, PR">
+          <small>Separe as siglas por vírgulas. Em branco, monitora todas as UFs.</small>
+        </label>
+        <div class="comparison">
+          <label class="field">Valor mínimo (R$)
+            <input type="number" name="minValue" [(ngModel)]="draft.minValue" min="0" step="0.01" placeholder="Sem mínimo">
+          </label>
+          <label class="field">Valor máximo (R$)
+            <input type="number" name="maxValue" [(ngModel)]="draft.maxValue" min="0" step="0.01" placeholder="Sem máximo">
+          </label>
+        </div>
+        <label class="checkbox"><input type="checkbox" name="active" [(ngModel)]="draft.active"> Perfil ativo</label>
+        @if (formError()) { <p class="feedback error" role="alert">{{ formError() }}</p> }
+        <div class="form-actions">
+          <button class="secondary" type="button" [disabled]="saving()" (click)="closeEditor()">Cancelar</button>
+          <button class="primary" type="submit" [disabled]="saving()">{{ saving() ? 'Salvando…' : 'Salvar perfil' }}</button>
+        </div>
+      </form>
+    }
+
+    @if (profileError()) { <p class="feedback error" role="alert">{{ profileError() }}</p> }
+    @if (loading()) {
+      <p class="empty" role="status">Carregando perfis…</p>
+    } @else {
+      <ul class="record-list">
+        @for (profile of profiles(); track profile.id) {
+          <li>
+            <div class="record-title">
+              <strong>{{ profile.settings.name }}</strong>
+              <span [class]="'status ' + (profile.settings.active ? 'active' : 'inactive')">
+                {{ profile.settings.active ? 'Ativo' : 'Inativo' }}
+              </span>
+            </div>
+            <p>{{ profile.settings.keywords.join(', ') || 'Todas as palavras-chave' }} · {{ profile.settings.ufs.join(', ') || 'Todas as UFs' }}</p>
+            @if (profile.settings.minValue !== null || profile.settings.maxValue !== null) {
+              <p class="tabular">{{ (profile.settings.minValue | currency:'BRL') ?? 'Sem mínimo' }} a
+                {{ (profile.settings.maxValue | currency:'BRL') ?? 'sem máximo' }}</p>
+            }
+            <div class="form-actions">
+              <button #editProfile class="secondary" type="button" [disabled]="saving() || editor()"
+                (click)="edit(profile, editProfile)">Editar</button>
+              <button class="danger" type="button" [disabled]="saving() || editor()" (click)="remove(profile)">Excluir</button>
+            </div>
+          </li>
+        } @empty {
+          @if (!editor()) {
+            <li class="empty">Você ainda não criou perfis de monitoramento.</li>
+          }
+        }
+      </ul>
+    }
+  </section>
+
+  <section class="panel" id="alerts-panel" aria-labelledby="alerts-heading" [class.mobile-active]="activePanel() === 'alerts'">
     <div class="panel-header">
       <h2 id="alerts-heading">Notificações</h2>
-      <span class="connection" [class.live]="connection() === 'Ao vivo'" role="status">{{ connection() }}</span>
+      <span class="connection" [class.live]="connection() === 'Ao vivo'"
+        [class.reconnecting]="connection() === 'Reconectando'" [class.connecting]="connection() === 'Conectando'"
+        role="status">{{ connection() }}</span>
     </div>
     @if (alertError()) { <p class="feedback error" role="alert">{{ alertError() }}</p> }
     <ul class="record-list" aria-live="polite" aria-relevant="additions">
@@ -87,7 +101,7 @@
             <time [attr.datetime]="alert.createdAt">{{ alert.createdAt | date:'dd/MM HH:mm':'-0300' }}</time>
           </div>
           <a class="row-title" [routerLink]="['/tenders', alert.tenderId]">{{ alert.tenderTitle }}</a>
-          <p>{{ alert.profileName }} · Versão {{ alert.revision }}</p>
+          <p class="tabular">{{ alert.profileName }} · Versão {{ alert.revision }}</p>
         </li>
       } @empty { <li class="empty">Os alertas dos seus perfis aparecem aqui.</li> }
     </ul>

@@ -1,5 +1,5 @@
 import { CurrencyPipe, DatePipe } from '@angular/common';
-import { Component, DestroyRef, inject, signal } from '@angular/core';
+import { afterNextRender, Component, DestroyRef, ElementRef, inject, Injector, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -21,17 +21,22 @@ function terms(value: string): string[] {
 export class Profiles {
   private readonly api = inject(RadarApi);
   private readonly destroy = inject(DestroyRef);
+  private readonly injector = inject(Injector);
+  private readonly profileName = viewChild<ElementRef<HTMLInputElement>>('profileName');
+  private readonly newProfile = viewChild<ElementRef<HTMLButtonElement>>('newProfile');
   private profileRequest?: Subscription;
+  private editorTrigger?: HTMLButtonElement;
   readonly profiles = signal<Profile[]>([]);
   readonly alerts = signal<TenderAlert[]>([]);
   readonly editor = signal(false);
+  readonly activePanel = signal<'alerts' | 'profiles'>('alerts');
   readonly selectedId = signal<string | null>(null);
   readonly loading = signal(true);
   readonly saving = signal(false);
   readonly profileError = signal('');
   readonly formError = signal('');
   readonly alertError = signal('');
-  readonly connection = signal('Conectando');
+  readonly connection = signal<'Conectando' | 'Ao vivo' | 'Reconectando'>('Conectando');
   readonly statusLabel = statusLabel;
   draft = blank();
 
@@ -50,12 +55,26 @@ export class Profiles {
     this.loadAlerts();
   }
 
-  edit(profile?: Profile): void {
+  edit(profile?: Profile, trigger?: HTMLButtonElement): void {
     const settings = profile?.settings;
     this.selectedId.set(profile?.id ?? null);
     this.draft = settings ? { ...settings, keywords: settings.keywords.join(', '), ufs: settings.ufs.join(', ') } : blank();
     this.formError.set('');
+    this.editorTrigger = trigger;
+    this.activePanel.set('profiles');
     this.editor.set(true);
+    afterNextRender(() => this.profileName()?.nativeElement.focus(), { injector: this.injector });
+  }
+
+  closeEditor(): void {
+    this.editor.set(false);
+    this.selectedId.set(null);
+    const trigger = this.editorTrigger;
+    this.editorTrigger = undefined;
+    afterNextRender(() => {
+      if (trigger?.isConnected) trigger.focus();
+      else this.newProfile()?.nativeElement.focus();
+    }, { injector: this.injector });
   }
 
   save(): void {
@@ -70,7 +89,7 @@ export class Profiles {
       .pipe(takeUntilDestroyed(this.destroy)).subscribe({
         next: () => {
           this.saving.set(false);
-          this.editor.set(false);
+          this.closeEditor();
           this.loadProfiles();
         },
         error: error => {
@@ -87,7 +106,6 @@ export class Profiles {
     this.api.deleteProfile(profile.id).pipe(takeUntilDestroyed(this.destroy)).subscribe({
       next: () => {
         this.saving.set(false);
-        if (this.selectedId() === profile.id) this.editor.set(false);
         this.alerts.update(alerts => alerts.filter(alert => alert.profileId !== profile.id));
         this.loadProfiles();
       },
