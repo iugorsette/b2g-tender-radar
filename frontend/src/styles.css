@@ -50,7 +50,7 @@ radar-app { display: grid; grid-template-columns: 236px minmax(0, 1fr); min-heig
 .detail-panel { padding: 22px; margin-bottom: 16px; }
 .detail-panel h2 { margin-bottom: 14px; }
 .detail-panel p { line-height: 1.55; }
-.filters { display: grid; grid-template-columns: minmax(12rem, 2fr) minmax(5rem, .65fr) minmax(8rem, 1fr) auto; gap: 12px; align-items: end; padding: 16px 20px; margin-bottom: 18px; }
+.filters { display: grid; grid-template-columns: minmax(12rem, 2fr) minmax(5rem, .65fr) minmax(8rem, 1fr) minmax(11rem, 1fr) auto; gap: 12px; align-items: end; padding: 16px 20px; margin-bottom: 18px; }
 .field { min-width: 0; display: grid; gap: 6px; font-size: .875rem; font-weight: 650; color: #35495e; }
 .field small { font-weight: 400; color: var(--muted); }
 input:not([type="checkbox"]), select { min-width: 0; width: 100%; min-height: 42px; border: 1px solid #c6d2df; border-radius: 7px; padding: 8px 10px; background: #fff; color: var(--ink); font-size: 1rem; font-weight: 400; }

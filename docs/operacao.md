@@ -29,7 +29,7 @@ Todas as rotas abaixo usam o prefixo `/api/v1`.
 
 | Método | Rota | Entrada e retorno |
 | --- | --- | --- |
-| GET | `/tenders` | Filtros opcionais `q`, `uf`, `status`. Paginação com `page` a partir de 0 e `size` de 1 a 100 (padrão 12). Retorna `items`, `page`, `totalPages`, `totalItems` e a fonte ativa em `source`. |
+| GET | `/tenders` | Filtros opcionais `q`, `uf`, `status`. Ordenação pela última atualização com `sort=recent` (padrão) ou `sort=oldest`. Paginação com `page` a partir de 0 e `size` de 1 a 100 (padrão 12). Retorna `items`, `page`, `totalPages`, `totalItems` e a fonte ativa em `source`. |
 | GET | `/tenders/{id}` | UUID do edital. Retorna `tender` e `versions`, ou `404`. |
 | POST | `/ingestion/trigger` | Aceita `stage` para o mock. Retorna `202` com `correlationId`, `published`, `truncated` (coleta parcial por limite ou falha na consulta) e `skipped` (registros inválidos), após a confirmação do broker. Use `correlationId` para correlacionar os eventos do lote. |
 | GET | `/profiles` | Lista os perfis no formato `{id, settings}`. |

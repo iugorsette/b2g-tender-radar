@@ -105,6 +105,15 @@ async function checkWorkflow() {
   });
   assert.equal(original.revision, 1);
   assert.equal(original.status, 'PUBLISHED');
+  await until('gravação do lote original', async () =>
+    (await request(api + '/tenders')).totalItems === 12);
+
+  const recent = await request(api + '/tenders');
+  const oldest = await request(api + '/tenders?sort=oldest');
+  const updateTimes = page => page.items.map(item => item.updatedAt);
+  assert.deepEqual(updateTimes(recent), updateTimes(oldest).toReversed());
+  assert.notEqual(recent.items[0].id, oldest.items[0].id);
+  await request(api + '/tenders?sort=invalid', { status: 400 });
 
   const profile = await request(api + '/profiles', {
     method: 'POST',

@@ -1,4 +1,4 @@
-<a class="back-link" routerLink="/tenders">Voltar aos editais</a>
+<a class="back-link" routerLink="/tenders" queryParamsHandling="preserve">Voltar aos editais</a>
 @if (loading()) { <p class="empty" role="status">Carregando edital…</p> }
 @if (error()) { <p class="feedback error" role="alert">{{ error() }}</p> }
 @if (data(); as detail) {

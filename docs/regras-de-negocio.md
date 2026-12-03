@@ -54,7 +54,8 @@ No PNCP, suspensão, revogação e anulação entram no grupo de editais interro
 ## Consulta e comparação
 
 - A listagem oferece uma busca por trecho no título, na descrição, no número do processo, no órgão ou no número de controle PNCP. A busca ignora diferenças entre maiúsculas e minúsculas e distingue acentos. Os filtros de UF, situação e texto são combinados.
-- A lista ordena pela data da última mudança de conteúdo, da mais recente para a mais antiga, com desempate pelo ID. Uma coleta sem novas revisões preserva essa ordem.
+- A lista ordena pela data da última mudança de conteúdo, da mais recente para a mais antiga por padrão. É possível inverter essa ordem. O ID desempata datas iguais, e uma coleta sem novas revisões preserva a ordem.
+- A tela grava a última busca, UF, situação, ordenação e página no navegador. Um link com parâmetros abre a consulta indicada na URL. Ao abrir um edital e voltar, a lista mantém a consulta e a página.
 - O detalhe apresenta o estado atual e as revisões da mais recente para a mais antiga. A comparação mostra mudanças de situação, título, descrição, valor, UF, URL, órgão publicador e situação oficial. A interface inicia com as duas últimas versões e permite escolher outras.
 - Os snapshots são completos e imutáveis. O contador de revisão exibido ao usuário corresponde ao conteúdo. O campo técnico `@Version` também pode mudar ao registrar uma observação sem revisão nova.
 

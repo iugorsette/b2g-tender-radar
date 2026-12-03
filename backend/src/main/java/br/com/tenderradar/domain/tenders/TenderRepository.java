@@ -21,7 +21,6 @@ public interface TenderRepository extends JpaRepository<Tender, UUID> {
                    or locate(:term, lower(t.processNumber)) > 0
                    or locate(:term, t.sourceId) > 0
                    or locate(:term, lower(t.publisher)) > 0)
-            order by t.updatedAt desc, t.id
             """)
     Page<Tender> search(TenderSource source, String term, String uf, TenderStatus status, Pageable pageable);
 }

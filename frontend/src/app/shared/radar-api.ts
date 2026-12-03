@@ -2,8 +2,10 @@ import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http'
 import { inject, Injectable } from '@angular/core';
 
 export type TenderStatus = 'PUBLISHED' | 'AMENDED' | 'SUSPENDED';
+export type TenderSort = 'recent' | 'oldest';
 export type MockStage = '' | 'ORIGINAL' | 'AMENDED' | 'SUSPENDED';
 export type TenderSource = 'MOCK' | 'PNCP';
+export const tenderPageSize = 12;
 
 export const statusLabel: Record<TenderStatus, string> = {
   PUBLISHED: 'Publicado', AMENDED: 'Retificado', SUSPENDED: 'Suspenso',
@@ -90,8 +92,8 @@ export class RadarApi {
   private readonly http = inject(HttpClient);
   private readonly base = '/api/v1';
 
-  tenders(q: string, uf: string, status: string, page: number) {
-    let params = new HttpParams().set('q', q).set('page', page);
+  tenders(q: string, uf: string, status: string, page: number, sort: TenderSort) {
+    let params = new HttpParams().set('q', q).set('page', page).set('size', tenderPageSize).set('sort', sort);
     if (uf) params = params.set('uf', uf);
     if (status) params = params.set('status', status);
     return this.http.get<TenderPage>(`${this.base}/tenders`, { params });
