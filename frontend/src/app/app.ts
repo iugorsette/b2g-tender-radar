@@ -7,7 +7,7 @@ import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
   template: `
     <aside class="sidebar">
       <a class="brand" routerLink="/tenders">
-        <span class="radar-mark" aria-hidden="true"></span>
+        <img class="radar-mark" src="favicon.png" alt="" width="32" height="32">
         <span>Radar de Editais <small>Compras públicas</small></span>
       </a>
       <nav aria-label="Navegação principal">

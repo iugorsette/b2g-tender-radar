@@ -8,10 +8,11 @@ import { App } from './app/app';
 
 registerLocaleData(localePt);
 
+const titleSuffix = ' · Radar de Editais';
 const routes: Routes = [
-  { path: 'tenders', title: 'Editais | Radar', loadComponent: () => import('./app/tenders/tender-list').then(m => m.TenderList) },
-  { path: 'tenders/:id', title: 'Detalhes do edital | Radar', loadComponent: () => import('./app/tenders/tender-detail').then(m => m.TenderDetail) },
-  { path: 'profiles', title: 'Monitoramento | Radar', loadComponent: () => import('./app/profiles/profiles').then(m => m.Profiles) },
+  { path: 'tenders', title: 'Editais' + titleSuffix, loadComponent: () => import('./app/tenders/tender-list').then(m => m.TenderList) },
+  { path: 'tenders/:id', title: 'Detalhes do edital' + titleSuffix, loadComponent: () => import('./app/tenders/tender-detail').then(m => m.TenderDetail) },
+  { path: 'profiles', title: 'Monitoramento' + titleSuffix, loadComponent: () => import('./app/profiles/profiles').then(m => m.Profiles) },
   { path: '', pathMatch: 'full', redirectTo: 'tenders' },
   { path: '**', redirectTo: 'tenders' },
 ];

@@ -29,11 +29,7 @@ radar-app { display: grid; grid-template-columns: 236px minmax(0, 1fr); min-heig
 .sidebar { background: var(--navy); color: #ecf6ff; padding: 28px 18px; }
 .brand { display: flex; align-items: center; gap: 10px; color: inherit; font-weight: 750; text-decoration: none; margin: 0 4px 38px; }
 .brand small { display: block; color: #a9b9cc; font-weight: 400; margin-top: 2px; }
-.radar-mark {
-  width: 32px; height: 32px; flex: 0 0 32px; display: block; border: 2px solid #5edac4; border-radius: 50%;
-  background: radial-gradient(circle, #5edac4 0 11%, transparent 13% 39%, #5edac4 41% 47%, transparent 49%),
-              conic-gradient(from 0deg, #5edac455 0 60deg, transparent 60deg);
-}
+.radar-mark { flex: 0 0 32px; display: block; }
 .sidebar nav { display: grid; gap: 6px; }
 .sidebar nav a { padding: 11px 12px; color: #b9c7d7; border-radius: 8px; text-decoration: none; font-weight: 620; }
 .sidebar nav a span { display: inline-block; width: 1.7rem; font-size: 1.1rem; }
