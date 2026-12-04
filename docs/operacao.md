@@ -94,7 +94,7 @@ Cada republicação manual abre um novo ciclo de até quatro tentativas. Se a ca
 
 ## Testes
 
-Com Java 21 e Maven, os testes unitários rodam com:
+Com Java 25 e Maven, os testes unitários rodam com:
 
 ```sh
 cd backend
@@ -113,7 +113,7 @@ A partir da raiz do projeto, rode:
 docker run --rm --network b2g-tender-radar_default \
   -e RADAR_INTEGRATION_TESTS=true \
   -e SPRING_DATASOURCE_URL=jdbc:postgresql://postgres:5432/tenders_test \
-  -v "$PWD/backend:/source:ro" maven:3.9-eclipse-temurin-21 \
+  -v "$PWD/backend:/source:ro" maven:3.9-eclipse-temurin-25 \
   sh -c 'cp -r /source /test && cd /test && mvn -B -ntp test'
 ```
 

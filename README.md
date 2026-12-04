@@ -54,7 +54,7 @@ flowchart LR
 
 | Área | Tecnologias |
 | --- | --- |
-| Backend | Java 21, Spring Boot 3.5, Spring Data JPA e Spring AMQP |
+| Backend | Java 25, Spring Boot 3.5, Spring Data JPA e Spring AMQP |
 | Mensageria e dados | RabbitMQ, PostgreSQL e Flyway |
 | Frontend | Angular 21, TypeScript, componentes standalone e Signals |
 | Execução e testes | Docker Compose, Nginx, Maven e JUnit |
