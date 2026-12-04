@@ -55,6 +55,8 @@ A interface guarda as listas de editais e perfis em memória por até 20 segundo
 
 O detalhe de um edital e o histórico de alertas são consultados diretamente na API. A conexão SSE continua ativa na tela de monitoramento e recupera os alertas recentes ao reconectar.
 
+O Nginx revalida o HTML do Angular a cada navegação. Os arquivos JavaScript e CSS usam nomes baseados no conteúdo para evitar que uma atualização deixe o navegador usando a interface de uma versão anterior.
+
 ## Demonstração pela API
 
 Para coletar dados reais, use `POST /api/v1/ingestion/trigger` sem `stage`. O exemplo usa a fonte mock, iniciada com `RADAR_INGESTION_SOURCE=mock docker compose up --build`, e o edital de notebooks no cenário original. Em Bash, abra uma sessão como `operator` e carregue o token CSRF da sessão autenticada.

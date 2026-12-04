@@ -184,7 +184,12 @@ async function checkWorkflow() {
     }
   }, 45_000);
 
-  assert.match(await request(frontend + '/tenders'), /<title>Radar de Editais<\/title>/);
+  const page = await fetch(frontend + '/tenders', { signal: AbortSignal.timeout(10_000) });
+  assert.equal(page.status, 200);
+  assert.match(page.headers.get('cache-control') ?? '', /\bno-cache\b/);
+  const document = await page.text();
+  assert.match(document, /<title>Radar de Editais<\/title>/);
+  assert.match(document, /src="main-[\w-]+\.js"/);
   assert.equal((await trigger('ORIGINAL')).published, 12);
   const original = await until('persistência dos editais da primeira coleta', async () => {
     const list = await request(api + '/tenders?q=notebooks&uf=SP');
