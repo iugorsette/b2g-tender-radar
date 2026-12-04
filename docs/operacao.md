@@ -25,6 +25,16 @@ O arquivo `.env` é ignorado pelo Git. As variáveis do [exemplo](../.env.exampl
 
 Os demais padrões do backend, como o atraso inicial do agendamento, o intervalo da outbox e as retentativas, estão em [`application.yml`](../backend/src/main/resources/application.yml).
 
+### Senha local
+
+Gere uma senha aleatória no seu terminal.
+
+```sh
+openssl rand -hex 24
+```
+
+Copie o resultado para `RADAR_AUTH_OPERATOR_PASSWORD` no `.env` e use `operator` como usuário no login. Se o `.env` já tiver uma senha configurada, use o valor existente. Para habilitar `reader`, gere outra senha e preencha `RADAR_AUTH_READER_PASSWORD`. Depois de alterar o arquivo, execute `docker compose up -d backend` para aplicar as credenciais.
+
 ## API
 
 Todas as rotas abaixo usam o prefixo `/api/v1`.

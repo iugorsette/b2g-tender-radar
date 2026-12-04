@@ -14,7 +14,7 @@ A fonte padrão é a API pública do Portal Nacional de Contratações Públicas
 
 ## Experimente
 
-Na raiz do projeto, com Docker e Docker Compose, copie `.env.example` para `.env` e preencha `RADAR_AUTH_OPERATOR_PASSWORD`. Use uma senha de pelo menos 12 caracteres e até 72 bytes. Depois inicie os serviços.
+Na raiz do projeto, com Docker e Docker Compose, copie `.env.example` para `.env` apenas se o arquivo ainda não existir. Preencha `RADAR_AUTH_OPERATOR_PASSWORD` com uma senha própria ou [gere uma senha local](docs/operacao.md#senha-local).
 
 ```sh
 docker compose up --build
