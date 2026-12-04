@@ -2,6 +2,8 @@ package br.com.tenderradar.alerts;
 
 import br.com.tenderradar.domain.tenders.TenderSource;
 import br.com.tenderradar.ingestion.TenderSourceClient;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionalEventListener;
@@ -13,6 +15,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 @Component
 public class AlertStream {
+    private static final Logger log = LoggerFactory.getLogger(AlertStream.class);
     private final Set<SseEmitter> emitters = ConcurrentHashMap.newKeySet();
     private final TenderSource source;
 
@@ -25,7 +28,7 @@ public class AlertStream {
         emitters.add(emitter);
         emitter.onCompletion(() -> emitters.remove(emitter));
         emitter.onTimeout(() -> emitters.remove(emitter));
-        emitter.onError(error -> emitters.remove(emitter));
+        emitter.onError(error -> removeFailedConnection(emitter, error));
         send(emitter, SseEmitter.event().comment("conectado").reconnectTime(3000));
         return emitter;
     }
@@ -50,9 +53,22 @@ public class AlertStream {
     private void send(SseEmitter emitter, SseEmitter.SseEventBuilder event) {
         try {
             emitter.send(event);
-        } catch (IOException | IllegalStateException e) {
-            emitters.remove(emitter);
-            emitter.completeWithError(e);
+        } catch (IOException error) {
+            // The servlet container completes the request after a write failure.
+            removeFailedConnection(emitter, error);
+        } catch (IllegalStateException error) {
+            removeFailedConnection(emitter, error);
+            emitter.completeWithError(error);
+        }
+    }
+
+    private void removeFailedConnection(SseEmitter emitter, Throwable error) {
+        if (emitters.remove(emitter)) {
+            if (error instanceof IOException) {
+                log.debug("Conexão SSE encerrada durante o envio: {}", error.toString());
+            } else {
+                log.warn("Falha na conexão SSE de alertas", error);
+            }
         }
     }
 }

@@ -64,11 +64,11 @@ sequenceDiagram
 
 O exchange do tipo topic `radar.tenders` recebe `tender.raw.published` e `tender.amended`. A primeira chave vai para a fila durável `radar.tenders.raw`. Para receber `tender.amended`, o consumidor interessado precisa criar e vincular sua própria fila. O Compose tem o exchange, mas a chave de retificação sai sem uma fila padrão. A confirmação do broker pode ocorrer mesmo sem assinantes para essa chave.
 
-A fila de ingestão configura até quatro tentativas, com esperas de 500 ms, 1 s e 2 s. Após a falha final, a entrega é rejeitada e segue por `radar.tenders.dead` para `radar.tenders.raw.dlq`. A listagem pela API lê e recoloca os itens consultados. O reprocessamento confirma cada publicação na fila principal antes de confirmar a remoção da DLQ. Por isso, o consumidor precisa tolerar reentregas também nessa operação.
+A fila de ingestão configura até quatro tentativas por entrega, com esperas de 500 ms, 1 s e 2 s. Após a falha final, a entrega é rejeitada e segue por `radar.tenders.dead` para `radar.tenders.raw.dlq`. A listagem pela API lê e recoloca os itens consultados. O reprocessamento preserva o corpo e os identificadores, incrementa o cabeçalho `radar-replay-count` e confirma cada publicação na fila principal antes de confirmar a remoção da DLQ. Mensagens anteriores a esse cabeçalho começam com contagem zero. O consumidor tolera reentregas também nessa operação.
 
 ## Alertas e SSE
 
-O alerta é persistido na transação que aplica a revisão. O evento Spring chega a `AlertStream` após o commit e é enviado como `tender-alert`. O heartbeat de 15 segundos mantém a conexão ativa. O frontend abre a conexão ao entrar em **Monitoramento** e a encerra ao sair. Ao conectar ou reconectar, consulta o histórico recente e deduplica pelo ID do alerta.
+O alerta é persistido na transação que aplica a revisão. O evento Spring chega a `AlertStream` após o commit e é enviado como `tender-alert`. O heartbeat de 15 segundos mantém a conexão ativa. O backend remove conexões com falha e registra encerramentos de I/O em `DEBUG` e outras falhas em `WARN`. O frontend usa a reconexão nativa do `EventSource` e, se ele entrar no estado `CLOSED`, cria uma nova conexão após três segundos. Ao conectar ou reconectar, consulta o histórico recente e deduplica pelo ID do alerta. Sair de **Monitoramento** fecha a conexão e cancela a reconexão pendente.
 
 A emissão ao vivo fica na memória da instância que tratou a revisão. O Compose usa uma instância do backend. A persistência mantém o histórico disponível, enquanto a reconexão recupera até os 50 registros mais recentes.
 

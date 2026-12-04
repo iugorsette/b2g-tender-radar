@@ -38,7 +38,7 @@ Todas as rotas abaixo usam o prefixo `/api/v1`.
 | DELETE | `/profiles/{id}` | Exclui perfil e alertas relacionados. Retorna `204` ou `404`. |
 | GET | `/alerts` | Lista até 50 alertas, do mais recente ao mais antigo. |
 | GET | `/alerts/stream` | Abre `text/event-stream`. Cada evento `tender-alert` tem o ID do alerta e um payload JSON. |
-| GET | `/ops/dlq` | `limit` de 1 a 100 (padrão 20). Retorna metadados e prévia das mensagens, que são recolocadas na fila. |
+| GET | `/ops/dlq` | `limit` de 1 a 100 (padrão 20). Retorna metadados e prévia das mensagens, que são recolocadas na fila. `replayCount` conta as republicações manuais da mensagem. |
 | POST | `/ops/dlq/reprocess` | `limit` de 1 a 100 (padrão 1). Retorna `reprocessed` com a contagem de republicações confirmadas. O consumidor processa em seguida. |
 
 `status` aceita `PUBLISHED`, `AMENDED` e `SUSPENDED`. Nas respostas produzidas por `ApiErrors`, `detail` traz o motivo de validação ou falha. A coleta pode retornar `409` quando outra está em andamento, `503` quando o broker falha e `502` quando uma falha no PNCP impede obter editais.
@@ -90,7 +90,7 @@ curl -fsS 'http://localhost:8080/api/v1/ops/dlq?limit=10'
 curl -fsS -X POST 'http://localhost:8080/api/v1/ops/dlq/reprocess?limit=1'
 ```
 
-Se a causa da falha persistir, a mensagem volta à DLQ após as retentativas.
+Cada republicação manual abre um novo ciclo de até quatro tentativas. Se a causa persistir, a mensagem volta à DLQ com `replayCount` incrementado. O backend registra as republicações confirmadas e as falhas de publicação com `eventId` e `correlationId`. Se o broker falhar no meio do lote, a API retorna `503`. As mensagens confirmadas seguem para processamento e as pendentes voltam à DLQ.
 
 ## Testes
 
@@ -135,6 +135,6 @@ Na raiz, com Docker e Docker Compose, execute:
 ./scripts/test-e2e.sh
 ```
 
-O script sobe backend, frontend, RabbitMQ e PostgreSQL em um projeto Compose temporário, com volumes próprios, portas acessíveis apenas na rede de teste e o agendamento desabilitado. A suíte usa o mock para exercitar a coleta e a retificação, verifica as duas revisões pela API e confere o alerta SSE pelo Nginx. Também testa a recuperação de um evento válido na DLQ e o retorno à DLQ quando a causa da falha persiste.
+O script sobe backend, frontend, RabbitMQ e PostgreSQL em um projeto Compose temporário, com volumes próprios, portas acessíveis apenas na rede de teste e o agendamento desabilitado. A suíte usa o mock para exercitar a coleta e a retificação, verifica as revisões pela API e confere a recuperação do histórico e a retomada de alertas SSE após reconectar pelo Nginx. Também testa a recuperação de um evento válido e a contagem de republicações quando a falha persiste.
 
 Ao terminar, o script remove os contêineres, a rede e os volumes do projeto temporário. Em caso de falha, imprime o erro e os logs dos serviços antes da limpeza.

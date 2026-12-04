@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.amqp.AmqpException;
 import org.springframework.amqp.core.Message;
 import org.springframework.amqp.core.MessageBuilder;
+import org.springframework.amqp.core.MessageBuilderSupport;
 import org.springframework.amqp.core.MessageDeliveryMode;
 import org.springframework.amqp.rabbit.connection.CorrelationData;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
@@ -18,6 +19,8 @@ import java.util.concurrent.TimeoutException;
 
 @Component
 public class TenderEventPublisher {
+    // RabbitMQ reserves x-* headers for broker metadata. Keep replay tracking in an application header.
+    static final String REPLAY_COUNT = "radar-replay-count";
     private final RabbitTemplate rabbit;
     private final ObjectMapper json;
 
@@ -27,20 +30,20 @@ public class TenderEventPublisher {
     }
 
     public void publishRaw(RawTenderPublishedEvent event) {
-        send(RabbitTopology.RAW_ROUTE, "RawTenderPublishedEvent", event.eventId().toString(),
-                event.correlationId().toString(), serialize(event).getBytes(StandardCharsets.UTF_8), true);
+        send(RabbitTopology.RAW_ROUTE, message("RawTenderPublishedEvent", event.eventId().toString(),
+                event.correlationId().toString(), serialize(event).getBytes(StandardCharsets.UTF_8)).build(), true);
     }
 
     void publishAmended(UUID eventId, String payload) {
         String correlationId = readAmended(payload).correlationId().toString();
-        send(RabbitTopology.AMENDED_ROUTE, "TenderAmendedEvent", eventId.toString(), correlationId,
-                payload.getBytes(StandardCharsets.UTF_8), false);
+        send(RabbitTopology.AMENDED_ROUTE, message("TenderAmendedEvent", eventId.toString(), correlationId,
+                payload.getBytes(StandardCharsets.UTF_8)).build(), false);
     }
 
-    void replayRaw(Message message) {
-        var properties = message.getMessageProperties();
-        send(RabbitTopology.RAW_ROUTE, "RawTenderPublishedEvent", properties.getMessageId(),
-                properties.getCorrelationId(), message.getBody(), true);
+    void replayRaw(byte[] body, String eventId, String correlationId, long replayCount) {
+        var replay = message("RawTenderPublishedEvent", eventId, correlationId, body)
+                .setHeader(REPLAY_COUNT, replayCount).build();
+        send(RabbitTopology.RAW_ROUTE, replay, true);
     }
 
     String serialize(Object event) {
@@ -59,11 +62,13 @@ public class TenderEventPublisher {
         }
     }
 
-    private void send(String route, String type, String eventId, String correlationId, byte[] body,
-                      boolean requireRoute) {
-        var message = MessageBuilder.withBody(body).setContentType("application/json")
+    private MessageBuilderSupport<Message> message(String type, String eventId, String correlationId, byte[] body) {
+        return MessageBuilder.withBody(body).setContentType("application/json")
                 .setContentEncoding("UTF-8").setDeliveryMode(MessageDeliveryMode.PERSISTENT)
-                .setType(type).setMessageId(eventId).setCorrelationId(correlationId).build();
+                .setType(type).setMessageId(eventId).setCorrelationId(correlationId);
+    }
+
+    private void send(String route, Message message, boolean requireRoute) {
         var confirmation = new CorrelationData();
         rabbit.send(RabbitTopology.EXCHANGE, route, message, confirmation);
         try {

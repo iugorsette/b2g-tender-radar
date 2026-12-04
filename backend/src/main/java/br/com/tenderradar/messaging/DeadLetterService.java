@@ -2,9 +2,10 @@ package br.com.tenderradar.messaging;
 
 import com.rabbitmq.client.Channel;
 import com.rabbitmq.client.GetResponse;
-import org.springframework.amqp.core.Message;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.amqp.AmqpException;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
-import org.springframework.amqp.rabbit.support.DefaultMessagePropertiesConverter;
 import org.springframework.stereotype.Service;
 
 import java.io.IOException;
@@ -15,11 +16,13 @@ import java.util.Objects;
 
 @Service
 public class DeadLetterService {
-    public record Failure(String eventId, String correlationId, String reason, String preview, boolean truncated) {}
+    public record Failure(String eventId, String correlationId, String reason, String preview,
+                          boolean truncated, long replayCount) {}
+
+    private static final Logger log = LoggerFactory.getLogger(DeadLetterService.class);
 
     private final RabbitTemplate rabbit;
     private final TenderEventPublisher publisher;
-    private final DefaultMessagePropertiesConverter properties = new DefaultMessagePropertiesConverter();
 
     public DeadLetterService(RabbitTemplate rabbit, TenderEventPublisher publisher) {
         this.rabbit = rabbit;
@@ -47,9 +50,19 @@ public class DeadLetterService {
             try {
                 read(channel, limit, batch);
                 for (var item : batch) {
-                    publisher.replayRaw(message(item));
+                    var props = item.getProps();
+                    long attempt = replayCount(item) + 1;
+                    try {
+                        publisher.replayRaw(item.getBody(), props.getMessageId(), props.getCorrelationId(), attempt);
+                    } catch (AmqpException error) {
+                        log.warn("Republicação da DLQ falhou: eventId={}, correlationId={}, replayCount={}, confirmedInBatch={}",
+                                props.getMessageId(), props.getCorrelationId(), attempt, acknowledged);
+                        throw error;
+                    }
                     channel.basicAck(tag(item), false);
                     acknowledged++;
+                    log.info("Republicação da DLQ confirmada: eventId={}, correlationId={}, replayCount={}",
+                            props.getMessageId(), props.getCorrelationId(), attempt);
                 }
                 return acknowledged;
             } finally {
@@ -76,12 +89,14 @@ public class DeadLetterService {
         byte[] body = item.getBody();
         int length = Math.min(body.length, 4000);
         return new Failure(item.getProps().getMessageId(), item.getProps().getCorrelationId(),
-                Objects.toString(reason, null), new String(body, 0, length, StandardCharsets.UTF_8), length < body.length);
+                Objects.toString(reason, null), new String(body, 0, length, StandardCharsets.UTF_8),
+                length < body.length, replayCount(item));
     }
 
-    private Message message(GetResponse item) {
-        return new Message(item.getBody(),
-                properties.toMessageProperties(item.getProps(), item.getEnvelope(), "UTF-8"));
+    private long replayCount(GetResponse item) {
+        var headers = item.getProps().getHeaders();
+        var value = headers == null ? null : headers.get(TenderEventPublisher.REPLAY_COUNT);
+        return value instanceof Number number ? Math.max(0, number.longValue()) : 0;
     }
 
     private long tag(GetResponse item) {

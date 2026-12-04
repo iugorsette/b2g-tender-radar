@@ -4,7 +4,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 
 const frontend = 'http://frontend';
 const api = frontend + '/api/v1';
-const rabbit = 'http://rabbitmq:15672/api/exchanges/%2F';
+const rabbit = 'http://rabbitmq:15672/api';
 const rabbitAuth = 'Basic ' + Buffer.from('radar:radar-local').toString('base64');
 
 async function request(url, { method = 'GET', body, headers = {}, status = 200 } = {}) {
@@ -34,7 +34,7 @@ function trigger(stage) {
 }
 
 async function publish(exchange, key, eventId, correlationId, payload) {
-  const result = await request(`${rabbit}/${exchange}/publish`, {
+  const result = await request(`${rabbit}/exchanges/%2F/${exchange}/publish`, {
     method: 'POST',
     headers: { Authorization: rabbitAuth },
     body: {
@@ -87,6 +87,15 @@ async function readAlert(stream, profileId) {
   }
 }
 
+async function openAlertStream(disconnect) {
+  const response = await fetch(api + '/alerts/stream', {
+    signal: AbortSignal.any([disconnect.signal, AbortSignal.timeout(30_000)]),
+  });
+  assert.equal(response.status, 200);
+  assert.match(response.headers.get('content-type'), /^text\/event-stream/);
+  return response.body;
+}
+
 async function checkWorkflow() {
   await until('API iniciar em modo simulado e com banco vazio', async () => {
     try {
@@ -123,14 +132,9 @@ async function checkWorkflow() {
 
   const disconnect = new AbortController();
   try {
-    const response = await fetch(api + '/alerts/stream', {
-      signal: AbortSignal.any([disconnect.signal, AbortSignal.timeout(30_000)]),
-    });
-    assert.equal(response.status, 200);
-    assert.match(response.headers.get('content-type'), /^text\/event-stream/);
-
+    const stream = await openAlertStream(disconnect);
     assert.equal((await trigger('AMENDED')).published, 12);
-    const alert = await readAlert(response.body, profile.id);
+    const alert = await readAlert(stream, profile.id);
     assert.equal(alert.status, 'AMENDED');
     assert.equal(alert.tenderId, original.id);
     assert.equal(alert.revision, 2);
@@ -144,7 +148,24 @@ async function checkWorkflow() {
     disconnect.abort();
   }
 
-  console.log('OK: coleta, versionamento no Postgres e alerta SSE pelo Nginx.');
+  assert.equal((await trigger('SUSPENDED')).published, 12);
+  const missed = await until('alerta persistido durante a desconexão', async () =>
+    (await request(api + '/alerts')).find(alert => alert.profileId === profile.id && alert.revision === 3));
+  assert.equal(missed.status, 'SUSPENDED');
+
+  const reconnect = new AbortController();
+  try {
+    const stream = await openAlertStream(reconnect);
+    assert.ok((await request(api + '/alerts')).some(alert => alert.id === missed.id));
+    assert.equal((await trigger('ORIGINAL')).published, 12);
+    const alert = await readAlert(stream, profile.id);
+    assert.equal(alert.tenderId, original.id);
+    assert.equal(alert.revision, 4);
+  } finally {
+    reconnect.abort();
+  }
+
+  console.log('OK: versionamento, alerta SSE pelo Nginx e histórico após reconexão.');
 }
 
 async function checkDlq() {
@@ -165,6 +186,19 @@ async function checkDlq() {
     eventId: recoveryId, correlationId: recoveryCorrelation, contentHash, observedAt: new Date().toISOString(), tender,
   });
   assert.equal((await waitForFailure(recoveryId)).correlationId, recoveryCorrelation);
+
+  const binding = `${rabbit}/bindings/%2F/e/radar.tenders/q/radar.tenders.raw`;
+  const headers = { Authorization: rabbitAuth };
+  await request(binding + '/tender.raw.published', { method: 'DELETE', headers, status: 204 });
+  try {
+    await request(api + '/ops/dlq/reprocess', { method: 'POST', status: 503 });
+    assert.equal((await waitForFailure(recoveryId)).replayCount, 0);
+  } finally {
+    await request(binding, {
+      method: 'POST', headers, body: { routing_key: 'tender.raw.published', arguments: {} }, status: 201,
+    });
+  }
+
   await replay();
   await until('edital recuperado da DLQ no PostgreSQL', async () => {
     const list = await request(`${api}/tenders?q=${encodeURIComponent(processNumber)}`);
@@ -178,10 +212,14 @@ async function checkDlq() {
   const rejected = await waitForFailure(invalidId);
   assert.equal(rejected.reason, 'rejected');
   assert.equal(rejected.correlationId, invalidCorrelation);
+  assert.equal(rejected.replayCount, 0);
   await replay();
   const rejectedAgain = await waitForFailure(invalidId);
   assert.equal(rejectedAgain.reason, 'rejected');
   assert.equal(rejectedAgain.correlationId, invalidCorrelation);
+  assert.equal(rejectedAgain.replayCount, 1);
+  await replay();
+  assert.equal((await waitForFailure(invalidId)).replayCount, 2);
 
   console.log('OK: recuperação de evento válido e retorno à DLQ quando a falha persiste.');
 }

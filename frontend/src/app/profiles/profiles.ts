@@ -25,6 +25,9 @@ export class Profiles {
   private readonly profileName = viewChild<ElementRef<HTMLInputElement>>('profileName');
   private readonly newProfile = viewChild<ElementRef<HTMLButtonElement>>('newProfile');
   private profileRequest?: Subscription;
+  private alertRequest?: Subscription;
+  private stream?: EventSource;
+  private reconnectTimer?: number;
   private editorTrigger?: HTMLButtonElement;
   readonly profiles = signal<Profile[]>([]);
   readonly alerts = signal<TenderAlert[]>([]);
@@ -42,17 +45,32 @@ export class Profiles {
 
   constructor() {
     this.loadProfiles();
+    this.connectAlerts();
+    this.destroy.onDestroy(() => {
+      this.stream?.close();
+      window.clearTimeout(this.reconnectTimer);
+    });
+    this.loadAlerts();
+  }
+
+  private connectAlerts(): void {
     const stream = this.api.alertStream();
+    this.stream = stream;
     stream.onopen = () => {
       this.connection.set('Ao vivo');
       this.loadAlerts();
     };
-    stream.onerror = () => this.connection.set('Reconectando');
+    stream.onerror = () => {
+      this.connection.set('Reconectando');
+      if (stream.readyState === EventSource.CLOSED) {
+        stream.close();
+        window.clearTimeout(this.reconnectTimer);
+        this.reconnectTimer = window.setTimeout(() => this.connectAlerts(), 3000);
+      }
+    };
     stream.addEventListener('tender-alert', event => {
       this.mergeAlerts([JSON.parse((event as MessageEvent<string>).data) as TenderAlert]);
     });
-    this.destroy.onDestroy(() => stream.close());
-    this.loadAlerts();
   }
 
   edit(profile?: Profile, trigger?: HTMLButtonElement): void {
@@ -133,7 +151,8 @@ export class Profiles {
   }
 
   private loadAlerts(): void {
-    this.api.alerts().pipe(takeUntilDestroyed(this.destroy)).subscribe({
+    this.alertRequest?.unsubscribe();
+    this.alertRequest = this.api.alerts().pipe(takeUntilDestroyed(this.destroy)).subscribe({
       next: alerts => {
         this.alertError.set('');
         this.mergeAlerts(alerts);
