@@ -1,0 +1,18 @@
+<section class="panel login-panel" aria-labelledby="login-title">
+  <div class="login-brand">
+    <img class="radar-mark" src="favicon.png" alt="" width="32" height="32">
+    <span>Radar de Editais</span>
+  </div>
+  <form class="login-form" #form="ngForm" (ngSubmit)="submit()" [attr.aria-busy]="submitting()">
+    <h1 id="login-title">Entrar</h1>
+    <label class="field" for="username">Usuário</label>
+    <input id="username" name="username" type="text" autocomplete="username" autocapitalize="none"
+      spellcheck="false" [(ngModel)]="username" required>
+    <label class="field" for="password">Senha</label>
+    <input id="password" name="password" type="password" autocomplete="current-password" [(ngModel)]="password" required>
+    @if (error()) { <p class="feedback error" role="alert">{{ error() }}</p> }
+    <button class="primary" type="submit" [disabled]="form.invalid || submitting()">
+      {{ submitting() ? 'Entrando…' : 'Entrar' }}
+    </button>
+  </form>
+</section>

@@ -42,6 +42,8 @@ Todas as rotas abaixo usam o prefixo `/api/v1`.
 | Método | Rota | Entrada e retorno |
 | --- | --- | --- |
 | GET | `/session` | Retorna `{operator: boolean}` para a sessão atual. |
+| GET | `/session/csrf` | Retorna `204` e disponibiliza o token CSRF no cookie `XSRF-TOKEN`. |
+| POST | `/session/login` | Recebe `username` e `password` como dados de formulário, com o token CSRF no cabeçalho. Retorna `204` no sucesso ou `401` se o login falhar. |
 | POST | `/session/logout` | Encerra a sessão e retorna `204`. |
 | GET | `/tenders` | Filtros opcionais `q`, `uf`, `status`. Ordenação pela última atualização com `sort=recent` (padrão) ou `sort=oldest`. Paginação com `page` a partir de 0 e `size` de 1 a 100 (padrão 12). Retorna `items`, `page`, `totalPages`, `totalItems` e a fonte ativa em `source`. |
 | GET | `/tenders/{id}` | UUID do edital. Retorna `tender` e `versions`, ou `404`. |
@@ -74,13 +76,13 @@ Para coletar dados reais, use `POST /api/v1/ingestion/trigger` sem `stage`. O ex
 ```bash
 radar_url=http://localhost:8080
 radar_cookies=$(mktemp)
-radar_login_token=$(curl -fsS -c "$radar_cookies" "$radar_url/login" |
-  sed -n 's/.*name="_csrf"[^>]*value="\([^"]*\)".*/\1/p')
+curl -fsS -c "$radar_cookies" "$radar_url/api/v1/session/csrf"
+radar_login_token=$(awk '$6 == "XSRF-TOKEN" { print $7 }' "$radar_cookies")
 read -rsp 'Senha de operator: ' radar_password
 printf '\n'
 printf '%s' "$radar_password" | curl -fsS -b "$radar_cookies" -c "$radar_cookies" \
-  --data-urlencode 'username=operator' --data-urlencode "_csrf=$radar_login_token" \
-  --data-urlencode 'password@-' "$radar_url/login"
+  -H "X-XSRF-TOKEN: $radar_login_token" --data-urlencode 'username=operator' \
+  --data-urlencode 'password@-' "$radar_url/api/v1/session/login"
 unset radar_password
 curl -fsS -b "$radar_cookies" -c "$radar_cookies" "$radar_url/api/v1/session"
 radar_csrf=$(awk '$6 == "XSRF-TOKEN" { print $7 }' "$radar_cookies")

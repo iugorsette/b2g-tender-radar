@@ -45,20 +45,17 @@ async function request(url, { method = 'GET', body, headers = {}, status = 200, 
   return text && response.headers.get('content-type')?.includes('application/json') ? JSON.parse(text) : text;
 }
 
-async function login(cookies, username, password, location = '/') {
-  const form = await request(frontend + '/login', { session: cookies });
-  const token = form.match(/name="_csrf"[^>]*value="([^"]+)"/)?.[1];
-  assert.ok(token, 'O formulário deve incluir um token CSRF.');
-  const response = await fetch(frontend + '/login', {
+async function login(cookies, username, password, status = 204) {
+  await request(api + '/session/csrf', { session: cookies, status: 204 });
+  assert.ok(cookies.has('XSRF-TOKEN'));
+  const response = await fetch(api + '/session/login', {
     method: 'POST',
-    headers: { ...sessionHeaders(cookies, false), 'Content-Type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams({ username, password, _csrf: token }),
+    headers: sessionHeaders(cookies, true),
+    body: new URLSearchParams({ username, password }),
     redirect: 'manual',
     signal: AbortSignal.timeout(10_000),
   });
-  assert.equal(response.status, 302);
-  const destination = new URL(response.headers.get('location'), frontend);
-  assert.equal(destination.pathname + destination.search, location);
+  assert.equal(response.status, status);
   saveCookies(response, cookies);
 }
 
@@ -152,8 +149,8 @@ async function checkSecurity() {
   }, 45_000);
   await request(api + '/alerts/stream', { session: guest, status: 401 });
   await request(api + '/ops/dlq/reprocess', { method: 'POST', session: guest, status: 401 });
-  assert.match(await request(frontend + '/default-ui.css', { session: guest }), /login-form/);
-  await login(guest, 'operator', 'senha-incorreta', '/login?error');
+  assert.match(await request(frontend + '/login', { session: guest }), /<radar-app>/);
+  await login(guest, 'operator', 'senha-incorreta', 401);
   await request(api + '/session', { session: guest, status: 401 });
 
   const reader = new Map();

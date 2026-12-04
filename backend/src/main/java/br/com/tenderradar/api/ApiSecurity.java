@@ -36,12 +36,17 @@ class ApiSecurity {
                 .requestCache(cache -> cache.disable())
                 .authorizeHttpRequests(auth -> auth
                         .dispatcherTypeMatchers(DispatcherType.ERROR, DispatcherType.ASYNC).permitAll()
-                        .requestMatchers(HttpMethod.GET, "/login", "/default-ui.css").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/session/csrf").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/session", "/api/v1/tenders", "/api/v1/tenders/*")
                             .hasAnyRole("READER", "OPERATOR")
                         .requestMatchers("/api/v1/**").hasRole("OPERATOR")
                         .anyRequest().denyAll())
-                .formLogin(form -> form.permitAll().defaultSuccessUrl("/", true))
+                .formLogin(form -> form.loginPage("/login").loginProcessingUrl("/api/v1/session/login")
+                        .permitAll()
+                        .successHandler((request, response, authentication) ->
+                                response.setStatus(HttpServletResponse.SC_NO_CONTENT))
+                        .failureHandler((request, response, error) ->
+                                response.setStatus(HttpServletResponse.SC_UNAUTHORIZED)))
                 .logout(logout -> logout.logoutUrl("/api/v1/session/logout").deleteCookies("JSESSIONID")
                         .logoutSuccessHandler((request, response, authentication) ->
                                 response.setStatus(HttpServletResponse.SC_NO_CONTENT)))

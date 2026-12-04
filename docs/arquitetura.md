@@ -1,12 +1,12 @@
 # Arquitetura
 
-O Radar usa um backend Spring Boot organizado por responsabilidade e um aplicativo Angular separado. No Compose, o Nginx entrega a interface e encaminha o login e `/api/` ao backend, incluindo a conexão SSE sem buffering.
+O Radar usa um backend Spring Boot organizado por responsabilidade e um aplicativo Angular separado. No Compose, o Nginx entrega a interface, incluindo a tela de login, e encaminha `/api/` ao backend, incluindo a conexão SSE sem buffering.
 
 ## Controle de acesso
 
 O Spring Security valida a sessão e as permissões antes dos controllers. A conta `reader` consulta editais e revisões. A conta `operator` também administra perfis, alertas, coleta e DLQ. As duas são contas da instalação, configuradas por senha no ambiente e mantidas em memória com hashes BCrypt. Perfis e alertas são compartilhados entre sessões de operador.
 
-O formulário de login cria a sessão com cookie HttpOnly. O Angular lê o cookie `XSRF-TOKEN` para enviar `X-XSRF-TOKEN` nas mutações. O `EventSource` usa a mesma sessão que as requisições REST. O servidor verifica a validade da sessão antes de enviar eventos e heartbeats, o que encerra uma conexão cuja sessão foi invalidada.
+O Angular carrega o token CSRF antes de enviar o formulário de login. O Spring Security valida as credenciais e cria a sessão com cookie HttpOnly. O Angular lê o cookie `XSRF-TOKEN` para enviar `X-XSRF-TOKEN` nas mutações. O `EventSource` usa a mesma sessão que as requisições REST. O servidor verifica a validade da sessão antes de enviar eventos e heartbeats, o que encerra uma conexão cuja sessão foi invalidada.
 
 ## Organização do código
 

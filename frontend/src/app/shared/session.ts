@@ -1,11 +1,15 @@
-import { HttpClient, HttpErrorResponse, HttpInterceptorFn } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse, HttpInterceptorFn, HttpParams } from '@angular/common/http';
 import { inject, Injectable, signal } from '@angular/core';
 import { CanActivateFn, Router } from '@angular/router';
-import { firstValueFrom, tap } from 'rxjs';
+import { firstValueFrom, switchMap, tap } from 'rxjs';
+
+const sessionUrl = '/api/v1/session';
+const loginUrl = sessionUrl + '/login';
 
 export const requireSession: HttpInterceptorFn = (request, next) => next(request).pipe(tap({
   error: error => {
-    if (request.url.startsWith('/api/v1/') && error instanceof HttpErrorResponse && error.status === 401) {
+    if (request.url.startsWith('/api/v1/') && request.url !== loginUrl && window.location.pathname !== '/login'
+      && error instanceof HttpErrorResponse && error.status === 401) {
       window.location.replace('/login');
     }
   },
@@ -13,6 +17,9 @@ export const requireSession: HttpInterceptorFn = (request, next) => next(request
 
 export const requireOperator: CanActivateFn = () =>
   inject(Session).operator() || inject(Router).createUrlTree(['/tenders']);
+
+export const requireGuest: CanActivateFn = () =>
+  !inject(Session).access() || inject(Router).createUrlTree(['/tenders']);
 
 @Injectable({ providedIn: 'root' })
 export class Session {
@@ -26,13 +33,25 @@ export class Session {
 
   async initialize(): Promise<void> {
     try {
-      this.current.set(await firstValueFrom(this.http.get<{ operator: boolean }>('/api/v1/session')));
+      await firstValueFrom(this.load());
     } catch {
       // The interceptor handles an expired session. The page can report other API errors.
     }
   }
 
+  login(username: string, password: string) {
+    const credentials = new HttpParams().set('username', username).set('password', password);
+    return this.http.get<void>(sessionUrl + '/csrf').pipe(
+      switchMap(() => this.http.post<void>(loginUrl, credentials)),
+      switchMap(() => this.load()),
+    );
+  }
+
   logout() {
-    return this.http.post<void>('/api/v1/session/logout', null);
+    return this.http.post<void>(sessionUrl + '/logout', null);
+  }
+
+  private load() {
+    return this.http.get<{ operator: boolean }>(sessionUrl).pipe(tap(current => this.current.set(current)));
   }
 }
