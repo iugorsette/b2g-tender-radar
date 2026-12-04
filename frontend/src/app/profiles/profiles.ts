@@ -64,6 +64,7 @@ export class Profiles {
       this.connection.set('Reconectando');
       if (stream.readyState === EventSource.CLOSED) {
         stream.close();
+        this.loadAlerts();
         window.clearTimeout(this.reconnectTimer);
         this.reconnectTimer = window.setTimeout(() => this.connectAlerts(), 3000);
       }

@@ -1,5 +1,11 @@
 {
   "/api/**": {
     "target": "http://localhost:8080"
+  },
+  "/login": {
+    "target": "http://localhost:8080"
+  },
+  "/default-ui.css": {
+    "target": "http://localhost:8080"
   }
 }

@@ -5,6 +5,7 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Subscription, timer } from 'rxjs';
 import { errorMessage, MockStage, RadarApi, states, statusLabel, Tender, TenderPage, TenderSort, TenderStatus } from '../shared/radar-api';
+import { Session } from '../shared/session';
 import {
   initialTenderListState, readTenderListState, restoreTenderListState, saveTenderListState, tenderListParams, TenderListState,
 } from './tender-list-state';
@@ -14,6 +15,7 @@ import {
   templateUrl: './tender-list.html',
 })
 export class TenderList {
+  readonly session = inject(Session);
   private readonly api = inject(RadarApi);
   private readonly destroy = inject(DestroyRef);
   private readonly route = inject(ActivatedRoute);

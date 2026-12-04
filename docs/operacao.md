@@ -2,14 +2,16 @@
 
 ## Ambiente local
 
-Com Docker e Docker Compose, execute `docker compose up --build` na raiz. A interface e a API estão em `http://localhost:8080`. O [painel do RabbitMQ](http://localhost:15672) usa as credenciais locais `radar` / `radar-local`. O Flyway prepara o esquema no primeiro start. O PostgreSQL e o RabbitMQ mantêm seu estado em volumes do Compose.
+Com Docker e Docker Compose, copie `.env.example` para `.env` e preencha `RADAR_AUTH_OPERATOR_PASSWORD` antes de executar `docker compose up --build` na raiz. Abra `http://localhost:8080` e entre como `operator`. O [painel do RabbitMQ](http://localhost:15672) usa as credenciais locais `radar` / `radar-local`. O Flyway prepara o esquema no primeiro start. O PostgreSQL e o RabbitMQ mantêm seu estado em volumes do Compose.
 
-O primeiro build baixa imagens e dependências. Por padrão a aplicação consulta o PNCP. O modo de demonstração funciona com os serviços locais e os dados simulados. O Compose publica os serviços acessíveis pelo navegador apenas no loopback. A API atual é local e roda sem autenticação.
+O primeiro build baixa imagens e dependências. Por padrão a aplicação consulta o PNCP. O modo de demonstração funciona com os serviços locais e os dados simulados. O Compose publica os serviços acessíveis pelo navegador apenas no loopback.
 
-Copie [`.env.example`](../.env.example) para `.env` se quiser alterar a configuração abaixo. O arquivo `.env` é ignorado pelo Git. As variáveis também podem ser fornecidas pelo shell.
+O arquivo `.env` é ignorado pelo Git. As variáveis do [exemplo](../.env.example) também podem ser fornecidas pelo shell.
 
 | Variável | Padrão | Uso |
 | --- | --- | --- |
+| `RADAR_AUTH_OPERATOR_PASSWORD` | vazia | Habilita a conta `operator`. |
+| `RADAR_AUTH_READER_PASSWORD` | vazia | Habilita a conta opcional `reader`. |
 | `RADAR_INGESTION_SOURCE` | `pncp` | Fonte oficial. Use `mock` para a demonstração offline. |
 | `RADAR_INGESTION_ENABLED` | `true` | Habilita o agendamento. A API de disparo manual continua disponível com `false`. |
 | `RADAR_INGESTION_INTERVAL_MS` | `300000` | Intervalo em milissegundos após o fim de uma coleta agendada. |
@@ -29,6 +31,8 @@ Todas as rotas abaixo usam o prefixo `/api/v1`.
 
 | Método | Rota | Entrada e retorno |
 | --- | --- | --- |
+| GET | `/session` | Retorna `{operator: boolean}` para a sessão atual. |
+| POST | `/session/logout` | Encerra a sessão e retorna `204`. |
 | GET | `/tenders` | Filtros opcionais `q`, `uf`, `status`. Ordenação pela última atualização com `sort=recent` (padrão) ou `sort=oldest`. Paginação com `page` a partir de 0 e `size` de 1 a 100 (padrão 12). Retorna `items`, `page`, `totalPages`, `totalItems` e a fonte ativa em `source`. |
 | GET | `/tenders/{id}` | UUID do edital. Retorna `tender` e `versions`, ou `404`. |
 | POST | `/ingestion/trigger` | Aceita `stage` para o mock. Retorna `202` com `correlationId`, `published`, `truncated` (coleta parcial por limite ou falha na consulta) e `skipped` (registros inválidos), após a confirmação do broker. Use `correlationId` para correlacionar os eventos do lote. |
@@ -43,6 +47,8 @@ Todas as rotas abaixo usam o prefixo `/api/v1`.
 
 `status` aceita `PUBLISHED`, `AMENDED` e `SUSPENDED`. Nas respostas produzidas por `ApiErrors`, `detail` traz o motivo de validação ou falha. A coleta pode retornar `409` quando outra está em andamento, `503` quando o broker falha e `502` quando uma falha no PNCP impede obter editais.
 
+O login em `/login` cria uma sessão no backend. Cada senha configurada deve ter pelo menos 12 caracteres e até 72 bytes. Uma senha vazia desabilita a conta correspondente. `reader` pode consultar a lista e o detalhe de editais. `operator` também pode usar perfis, alertas, coleta e DLQ. A API retorna `401` para clientes sem sessão válida e `403` para operações fora da permissão da conta ou mutações autenticadas sem um token CSRF válido. Para uso fora do loopback, configure HTTPS e cookies seguros na implantação.
+
 ## Cache de listagens
 
 A interface guarda as listas de editais e perfis em memória por até 20 segundos. Cada combinação de busca, filtros, ordenação e página tem sua própria entrada. A coleta manual invalida a lista de editais e as verificações seguintes consultam o servidor para acompanhar o processamento. Criar, editar ou excluir um perfil invalida a sua listagem.
@@ -51,26 +57,44 @@ O detalhe de um edital e o histórico de alertas são consultados diretamente na
 
 ## Demonstração pela API
 
-Para coletar dados reais, use `POST /api/v1/ingestion/trigger` sem `stage`. O exemplo abaixo usa a fonte mock, iniciada com `RADAR_INGESTION_SOURCE=mock docker compose up --build`, e o edital de notebooks no cenário original. Crie um perfil e filtre a lista:
+Para coletar dados reais, use `POST /api/v1/ingestion/trigger` sem `stage`. O exemplo usa a fonte mock, iniciada com `RADAR_INGESTION_SOURCE=mock docker compose up --build`, e o edital de notebooks no cenário original. Em Bash, abra uma sessão como `operator` e carregue o token CSRF da sessão autenticada.
+
+```bash
+radar_url=http://localhost:8080
+radar_cookies=$(mktemp)
+radar_login_token=$(curl -fsS -c "$radar_cookies" "$radar_url/login" |
+  sed -n 's/.*name="_csrf"[^>]*value="\([^"]*\)".*/\1/p')
+read -rsp 'Senha de operator: ' radar_password
+printf '\n'
+printf '%s' "$radar_password" | curl -fsS -b "$radar_cookies" -c "$radar_cookies" \
+  --data-urlencode 'username=operator' --data-urlencode "_csrf=$radar_login_token" \
+  --data-urlencode 'password@-' "$radar_url/login"
+unset radar_password
+curl -fsS -b "$radar_cookies" -c "$radar_cookies" "$radar_url/api/v1/session"
+radar_csrf=$(awk '$6 == "XSRF-TOKEN" { print $7 }' "$radar_cookies")
+```
+
+Crie um perfil e filtre a lista.
 
 ```sh
-curl -fsS http://localhost:8080/api/v1/profiles \
+curl -fsS -b "$radar_cookies" -H "X-XSRF-TOKEN: $radar_csrf" "$radar_url/api/v1/profiles" \
   -H 'Content-Type: application/json' \
   -d '{"name":"Tecnologia em SP","active":true,"keywords":["notebooks"],"ufs":["SP"],"minValue":400000,"maxValue":600000}'
 
-curl -fsS 'http://localhost:8080/api/v1/tenders?q=notebooks&uf=SP'
+curl -fsS -b "$radar_cookies" "$radar_url/api/v1/tenders?q=notebooks&uf=SP"
 ```
 
 Em um terminal, deixe o SSE aberto:
 
 ```sh
-curl -NsS http://localhost:8080/api/v1/alerts/stream
+curl -NsS -b "$radar_cookies" "$radar_url/api/v1/alerts/stream"
 ```
 
-Em outro, envie a retificação para processamento:
+Em outro terminal, configure `radar_url`, `radar_cookies` e `radar_csrf` na mesma sessão ou abra uma sessão própria. Envie a retificação para processamento.
 
 ```sh
-curl -fsS -X POST 'http://localhost:8080/api/v1/ingestion/trigger?stage=AMENDED'
+curl -fsS -X POST -b "$radar_cookies" -H "X-XSRF-TOKEN: $radar_csrf" \
+  "$radar_url/api/v1/ingestion/trigger?stage=AMENDED"
 ```
 
 Com a configuração padrão, o resultado esperado é um lote com `published: 12`. Após o processamento, a consulta de detalhes (`/api/v1/tenders/{id}`) mostra a nova revisão e o SSE exibe o evento abaixo. IDs e horários variam.
@@ -86,8 +110,9 @@ Em um banco que já passou por outros cenários, muda também o número da revis
 Para inspecionar falhas de processamento:
 
 ```sh
-curl -fsS 'http://localhost:8080/api/v1/ops/dlq?limit=10'
-curl -fsS -X POST 'http://localhost:8080/api/v1/ops/dlq/reprocess?limit=1'
+curl -fsS -b "$radar_cookies" "$radar_url/api/v1/ops/dlq?limit=10"
+curl -fsS -X POST -b "$radar_cookies" -H "X-XSRF-TOKEN: $radar_csrf" \
+  "$radar_url/api/v1/ops/dlq/reprocess?limit=1"
 ```
 
 Cada republicação manual abre um novo ciclo de até quatro tentativas. Se a causa persistir, a mensagem volta à DLQ com `replayCount` incrementado. O backend registra as republicações confirmadas e as falhas de publicação com `eventId` e `correlationId`. Se o broker falhar no meio do lote, a API retorna `503`. As mensagens confirmadas seguem para processamento e as pendentes voltam à DLQ.
@@ -137,4 +162,4 @@ Na raiz, com Docker e Docker Compose, execute:
 
 O script sobe backend, frontend, RabbitMQ e PostgreSQL em um projeto Compose temporário, com volumes próprios, portas acessíveis apenas na rede de teste e o agendamento desabilitado. A suíte usa o mock para exercitar a coleta e a retificação, verifica as revisões pela API e confere a recuperação do histórico e a retomada de alertas SSE após reconectar pelo Nginx. Também testa a recuperação de um evento válido e a contagem de republicações quando a falha persiste.
 
-Ao terminar, o script remove os contêineres, a rede e os volumes do projeto temporário. Em caso de falha, imprime o erro e os logs dos serviços antes da limpeza.
+A suíte também verifica login com senha inválida, permissões das duas contas, ausência de sessão, proteção CSRF e encerramento da sessão. Ao terminar, o script remove os contêineres, a rede e os volumes do projeto temporário. Em caso de falha, imprime o erro e os logs dos serviços antes da limpeza.

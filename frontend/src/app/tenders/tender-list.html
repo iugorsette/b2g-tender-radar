@@ -7,6 +7,7 @@
       <p>Editais simulados</p>
     }
   </div>
+  @if (session.operator()) {
   <div class="collection-actions" [class.collection-with-scenario]="result()?.source === 'MOCK'">
     @if (result()?.source === 'MOCK') {
       <label class="field">Cenário da coleta
@@ -24,6 +25,7 @@
     </button>
     <span class="visually-hidden" role="status">{{ collecting() ? 'Coleta em andamento' : '' }}</span>
   </div>
+  }
 </header>
 
 @if (notice()) { <p class="feedback success" role="status">{{ notice() }}</p> }
@@ -144,7 +146,7 @@
         }
       </ul>
     } @else {
-      <p class="empty">Nenhum edital encontrado. Ajuste os filtros ou dispare uma coleta.</p>
+      <p class="empty">Nenhum edital encontrado. {{ session.operator() ? 'Ajuste os filtros ou dispare uma coleta.' : 'Ajuste os filtros.' }}</p>
     }
     @if (page.totalPages > 1) {
       <nav class="pagination" aria-label="Páginas de editais">

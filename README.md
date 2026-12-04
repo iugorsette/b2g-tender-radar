@@ -10,16 +10,17 @@ A fonte padrão é a API pública do Portal Nacional de Contratações Públicas
 - **Histórico.** Registro de cada revisão, comparação por campo e indicação de publicação, retificação ou suspensão.
 - **Monitoramento.** Perfis por palavras-chave, UF e valor estimado, com notificações em tempo real via SSE.
 - **Operação.** Retentativas automáticas de processamento, consulta à fila de falhas e reprocessamento pela API.
+- **Acesso.** A conta `operator` administra coleta, perfis, alertas e DLQ. A conta opcional `reader` consulta editais e revisões.
 
 ## Experimente
 
-Na raiz do projeto, com Docker e Docker Compose:
+Na raiz do projeto, com Docker e Docker Compose, copie `.env.example` para `.env` e preencha `RADAR_AUTH_OPERATOR_PASSWORD`. Use uma senha de pelo menos 12 caracteres e até 72 bytes. Depois inicie os serviços.
 
 ```sh
 docker compose up --build
 ```
 
-Abra [Radar de Editais](http://localhost:8080) e aguarde a coleta inicial ou clique em **Coletar do PNCP**. Abra um resultado para consultar a publicação oficial pelo link **Abrir edital no PNCP**. A primeira execução baixa as imagens e dependências. A coleta real exige acesso ao PNCP.
+Abra [Radar de Editais](http://localhost:8080) e entre como `operator`. Aguarde a coleta inicial ou clique em **Coletar do PNCP**. Abra um resultado para consultar a publicação oficial pelo link **Abrir edital no PNCP**. A primeira execução baixa as imagens e dependências. A coleta real exige acesso ao PNCP.
 
 O recorte padrão cobre pregões e concorrências eletrônicas atualizados hoje e nos dois dias anteriores. A janela, as modalidades, a UF e o limite de páginas são [configuráveis](docs/operacao.md#ambiente-local).
 

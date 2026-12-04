@@ -3,6 +3,7 @@ package br.com.tenderradar.api;
 import br.com.tenderradar.alerts.AlertService;
 import br.com.tenderradar.alerts.AlertStream;
 import br.com.tenderradar.alerts.TenderAlert;
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
@@ -26,7 +27,7 @@ public class AlertsController {
     }
 
     @GetMapping(path = "/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
-    SseEmitter stream() {
-        return stream.connect();
+    SseEmitter stream(HttpServletRequest request) {
+        return stream.connect(request.getSession(false));
     }
 }

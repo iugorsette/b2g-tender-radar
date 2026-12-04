@@ -6,17 +6,60 @@ const frontend = 'http://frontend';
 const api = frontend + '/api/v1';
 const rabbit = 'http://rabbitmq:15672/api';
 const rabbitAuth = 'Basic ' + Buffer.from('radar:radar-local').toString('base64');
+const operator = new Map();
 
-async function request(url, { method = 'GET', body, headers = {}, status = 200 } = {}) {
+function sessionHeaders(cookies, csrf) {
+  if (!cookies.size) return {};
+  const headers = { Cookie: [...cookies].map(([key, value]) => `${key}=${value}`).join('; ') };
+  if (csrf && cookies.has('XSRF-TOKEN')) headers['X-XSRF-TOKEN'] = cookies.get('XSRF-TOKEN');
+  return headers;
+}
+
+function saveCookies(response, cookies) {
+  for (const cookie of response.headers.getSetCookie()) {
+    const pair = cookie.split(';', 1)[0];
+    const separator = pair.indexOf('=');
+    const key = pair.slice(0, separator);
+    const value = pair.slice(separator + 1);
+    if (value) cookies.set(key, value);
+    else cookies.delete(key);
+  }
+}
+
+async function request(url, { method = 'GET', body, headers = {}, status = 200, session = operator, csrf = true } = {}) {
+  const sessionRequest = url.startsWith(frontend + '/');
   const response = await fetch(url, {
     method,
-    headers: body === undefined ? headers : { 'Content-Type': 'application/json', ...headers },
+    headers: {
+      ...(sessionRequest ? sessionHeaders(session, csrf && method !== 'GET') : {}),
+      ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
+      ...headers,
+    },
     body: body === undefined ? undefined : JSON.stringify(body),
+    redirect: 'manual',
     signal: AbortSignal.timeout(10_000),
   });
+  if (sessionRequest) saveCookies(response, session);
   const text = await response.text();
   assert.equal(response.status, status, `${method} ${url}: ${text}`);
   return text && response.headers.get('content-type')?.includes('application/json') ? JSON.parse(text) : text;
+}
+
+async function login(cookies, username, password, location = '/') {
+  const form = await request(frontend + '/login', { session: cookies });
+  const token = form.match(/name="_csrf"[^>]*value="([^"]+)"/)?.[1];
+  assert.ok(token, 'O formulário deve incluir um token CSRF.');
+  const response = await fetch(frontend + '/login', {
+    method: 'POST',
+    headers: { ...sessionHeaders(cookies, false), 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ username, password, _csrf: token }),
+    redirect: 'manual',
+    signal: AbortSignal.timeout(10_000),
+  });
+  assert.equal(response.status, 302);
+  const destination = new URL(response.headers.get('location'), frontend);
+  assert.equal(destination.pathname + destination.search, location);
+  saveCookies(response, cookies);
 }
 
 async function until(description, check, timeout = 20_000) {
@@ -89,11 +132,46 @@ async function readAlert(stream, profileId) {
 
 async function openAlertStream(disconnect) {
   const response = await fetch(api + '/alerts/stream', {
+    headers: sessionHeaders(operator, false),
     signal: AbortSignal.any([disconnect.signal, AbortSignal.timeout(30_000)]),
   });
   assert.equal(response.status, 200);
   assert.match(response.headers.get('content-type'), /^text\/event-stream/);
   return response.body;
+}
+
+async function checkSecurity() {
+  const guest = new Map();
+  await until('API protegida iniciar', async () => {
+    try {
+      await request(api + '/tenders', { session: guest, status: 401 });
+      return true;
+    } catch {
+      return false;
+    }
+  }, 45_000);
+  await request(api + '/alerts/stream', { session: guest, status: 401 });
+  await request(api + '/ops/dlq/reprocess', { method: 'POST', session: guest, status: 401 });
+  assert.match(await request(frontend + '/default-ui.css', { session: guest }), /login-form/);
+  await login(guest, 'operator', 'senha-incorreta', '/login?error');
+  await request(api + '/session', { session: guest, status: 401 });
+
+  const reader = new Map();
+  await login(reader, 'reader', 'e2e-reader-local');
+  assert.deepEqual(await request(api + '/session', { session: reader }), { operator: false });
+  await request(api + '/tenders', { session: reader });
+  for (const path of ['/profiles', '/alerts', '/alerts/stream', '/ops/dlq']) {
+    await request(api + path, { session: reader, status: 403 });
+  }
+  await request(api + '/ingestion/trigger', { method: 'POST', session: reader, status: 403 });
+  await request(api + '/ops/dlq/reprocess', { method: 'POST', session: reader, status: 403 });
+  await request(api + '/session/logout', { method: 'POST', session: reader, status: 204 });
+  await request(api + '/tenders', { session: reader, status: 401 });
+
+  await login(operator, 'operator', 'e2e-operator-local');
+  assert.deepEqual(await request(api + '/session'), { operator: true });
+  await request(api + '/ingestion/trigger', { method: 'POST', csrf: false, status: 403 });
+  console.log('OK: login, permissões por papel, logout e proteção CSRF pelo Nginx.');
 }
 
 async function checkWorkflow() {
@@ -224,9 +302,29 @@ async function checkDlq() {
   console.log('OK: recuperação de evento válido e retorno à DLQ quando a falha persiste.');
 }
 
+async function checkOperatorLogout() {
+  const disconnect = new AbortController();
+  try {
+    const stream = await openAlertStream(disconnect);
+    const reader = stream.getReader();
+    const first = await reader.read();
+    assert.match(new TextDecoder().decode(first.value), /conectado/);
+    await request(api + '/session/logout', { method: 'POST', status: 204 });
+    await request(api + '/alerts/stream', { status: 401 });
+    while (!(await reader.read()).done) {
+      // The next heartbeat closes the stream opened before logout.
+    }
+  } finally {
+    disconnect.abort();
+  }
+  console.log('OK: encerramento do SSE já aberto após logout.');
+}
+
 try {
+  await checkSecurity();
   await checkWorkflow();
   await checkDlq();
+  await checkOperatorLogout();
 } catch (error) {
   console.error(error);
   process.exitCode = 1;

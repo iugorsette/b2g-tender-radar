@@ -3,6 +3,8 @@ services:
     ports: !reset []
   backend:
     environment:
+      RADAR_AUTH_OPERATOR_PASSWORD: e2e-operator-local
+      RADAR_AUTH_READER_PASSWORD: e2e-reader-local
       RADAR_INGESTION_SOURCE: mock
       RADAR_INGESTION_ENABLED: 'false'
       RADAR_MOCK_COUNT: '12'
