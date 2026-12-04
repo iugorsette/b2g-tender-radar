@@ -64,9 +64,8 @@ public class MockPncpTenderClient implements TenderSourceClient {
         return TenderSource.MOCK;
     }
 
-    @Override
-    public synchronized Batch fetch() {
-        return new Batch(IntStream.range(0, count).mapToObj(index -> snapshot(index, stage)).toList(), false, 0);
+    synchronized List<TenderSnapshot> fetch() {
+        return IntStream.range(0, count).mapToObj(index -> snapshot(index, stage)).toList();
     }
 
     private TenderSnapshot snapshot(int index, Stage current) {

@@ -22,7 +22,7 @@ docker compose up --build
 
 Abra [Radar de Editais](http://localhost:8080) e entre como `operator`. Aguarde a coleta inicial ou clique em **Coletar do PNCP**. Abra um resultado para consultar a publicação oficial pelo link **Abrir edital no PNCP**. A primeira execução baixa as imagens e dependências. A coleta real exige acesso ao PNCP.
 
-O recorte padrão cobre pregões e concorrências eletrônicas atualizados hoje e nos dois dias anteriores. A janela, as modalidades, a UF e o limite de páginas são [configuráveis](docs/operacao.md#ambiente-local).
+O recorte inicial cobre pregões e concorrências eletrônicas atualizados hoje e nos dois dias anteriores. Você pode acompanhar o progresso em **Editais** enquanto usa o Radar. As páginas pendentes ficam registradas para a próxima coleta. A janela, as modalidades, a UF e o orçamento por execução são [configuráveis](docs/operacao.md#ambiente-local).
 
 ### Demonstração de retificação com dados simulados
 

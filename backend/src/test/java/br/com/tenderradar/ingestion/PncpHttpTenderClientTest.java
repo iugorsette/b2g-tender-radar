@@ -12,6 +12,7 @@ import java.net.URI;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
 
@@ -31,13 +32,12 @@ class PncpHttpTenderClientTest {
             Clock.fixed(Instant.parse("2026-12-01T01:00:00Z"), ZoneId.of("America/Sao_Paulo")));
 
     @Test
-    void importsOfficialSourceUsesBrasiliaDatesAndSelectsLatestPages() {
-        expectPage(1).andRespond(withSuccess(page(4, 684, 1), MediaType.APPLICATION_JSON));
-        expectPage(3).andRespond(withSuccess(page(4, 685, 1), MediaType.APPLICATION_JSON));
-        expectPage(4).andRespond(withSuccess(page(4, 685, 2), MediaType.APPLICATION_JSON));
+    void importsRequestedPageOfOneBrasiliaDay() {
+        assertThat(client.today()).isEqualTo(LocalDate.of(2026, 11, 30));
+        expectPage(3).andRespond(withSuccess(page(4, 685, 2), MediaType.APPLICATION_JSON));
 
-        var result = client.fetch();
-        assertThat(result.truncated()).isTrue();
+        var result = client.fetchPage(client.today(), 6, 3);
+        assertThat(result.totalPages()).isEqualTo(4);
         assertThat(result.skipped()).isZero();
         assertThat(result.snapshots()).singleElement().satisfies(tender -> {
             assertThat(tender.source()).isEqualTo(TenderSource.PNCP);
@@ -52,14 +52,15 @@ class PncpHttpTenderClientTest {
     }
 
     @Test
-    void preservesDataAlreadyReceivedIfALaterPageFails() {
+    void keepsPageRequestsIndependentIfALaterPageFails() {
         expectPage(1).andRespond(withSuccess(page(2, 684, 1), MediaType.APPLICATION_JSON));
         expectPage(2).andRespond(withServerError());
 
-        var result = client.fetch();
-        assertThat(result.truncated()).isTrue();
+        var result = client.fetchPage(client.today(), 6, 1);
         assertThat(result.snapshots()).singleElement()
                 .satisfies(tender -> assertThat(TenderStatus.forSnapshot(tender, false)).isEqualTo(TenderStatus.PUBLISHED));
+        assertThatThrownBy(() -> client.fetchPage(client.today(), 6, 2))
+                .isInstanceOf(TenderSourceClient.UpstreamUnavailable.class);
         server.verify();
     }
 
@@ -68,14 +69,15 @@ class PncpHttpTenderClientTest {
         expectPage(1).andRespond(withNoContent());
         expectPage(1).andRespond(withServerError());
 
-        assertThat(client.fetch().snapshots()).isEmpty();
-        assertThatThrownBy(client::fetch).isInstanceOf(TenderSourceClient.UpstreamUnavailable.class);
+        assertThat(client.fetchPage(client.today(), 6, 1).totalPages()).isZero();
+        assertThatThrownBy(() -> client.fetchPage(client.today(), 6, 1))
+                .isInstanceOf(TenderSourceClient.UpstreamUnavailable.class);
         server.verify();
     }
 
     private org.springframework.test.web.client.ResponseActions expectPage(int page) {
         return server.expect(requestTo(org.hamcrest.Matchers.startsWith(BASE + "/v1/contratacoes/atualizacao?")))
-                .andExpect(queryParam("dataInicial", "20261128"))
+                .andExpect(queryParam("dataInicial", "20261130"))
                 .andExpect(queryParam("dataFinal", "20261130"))
                 .andExpect(queryParam("codigoModalidadeContratacao", "6"))
                 .andExpect(queryParam("uf", "ES"))

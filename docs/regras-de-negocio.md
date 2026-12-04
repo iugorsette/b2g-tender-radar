@@ -4,13 +4,15 @@ Este documento descreve o comportamento atual do Radar de Editais. A [arquitetur
 
 ## Coleta
 
-A coleta manual e o agendamento usam a mesma fonte. A fonte padrão consulta editais reais na API do PNCP. O modo mock simula 12 editais, com diferentes UFs, modalidades e faixas de valor. A coleta agendada inicia 2 segundos após o início do agendamento e repete 5 minutos após o fim de cada execução, com valores configuráveis. Dentro de uma instância, apenas uma coleta roda por vez. Um disparo manual concorrente retorna `409` e o agendamento concorrente deixa a execução em curso terminar.
+A coleta manual e o agendamento usam a mesma fonte. A fonte padrão consulta editais reais na API do PNCP. O modo mock simula 12 editais, com diferentes UFs, modalidades e faixas de valor. O agendamento dispara após 2 segundos e, por padrão, repete a cada 5 minutos. No mock, um disparo concorrente retorna `409`. No PNCP, disparos durante uma execução devolvem o progresso da coleta em andamento.
 
-Cada coleta tem um `correlationId`, um horário de observação compartilhado pelo lote e um `eventId` por item publicado. O disparo manual responde `202` com a quantidade confirmada pelo RabbitMQ. A consulta pode exibir os resultados conforme as transações do consumidor forem confirmadas. Se a publicação falhar no meio do lote, os itens já confirmados podem ser processados. Uma nova coleta é segura para os itens cujo conteúdo já estiver atualizado.
+Cada coleta tem um `correlationId` e cada item publicado recebe um `eventId`. No PNCP, a publicação acontece por página e o disparo responde `202` assim que a execução está registrada. No mock, a resposta traz a quantidade confirmada pelo RabbitMQ. Os editais aparecem na lista à medida que o consumidor grava as revisões.
 
 ### Editais reais e origem
 
-O Radar importa pregões e concorrências eletrônicas atualizados nos últimos três dias de calendário por padrão, contando o dia atual. A [configuração](operacao.md#ambiente-local) controla o recorte. O detalhe exibe o órgão publicador, o número de controle, a situação informada no PNCP e o link oficial. Consulte a publicação e seus anexos para confirmar prazos, requisitos e situação. O órgão ou entidade que publica no PNCP é responsável pelos dados oficiais. [Perguntas e respostas do PNCP](https://www.gov.br/pncp/pt-br/pncp/perguntas-e-respostas)
+O Radar começa pelos pregões e concorrências eletrônicas dos últimos três dias de calendário por padrão, contando o dia atual. Ele registra as páginas pendentes por data e modalidade, respeitando a UF configurada. Ao atingir o orçamento ou encontrar uma falha, mantém os períodos pendentes para outra execução, inclusive os que já saíram da janela inicial. A tela mostra o progresso da execução, a quantidade enviada ao RabbitMQ e o período pendente mais antigo. O usuário pode filtrar editais e navegar durante a coleta. O progresso é recuperado ao voltar à lista.
+
+O [recorte é configurável](operacao.md#ambiente-local). O detalhe exibe o órgão publicador, o número de controle, a situação informada no PNCP e o link oficial. Consulte a publicação e seus anexos para confirmar prazos, requisitos e situação. O órgão ou entidade que publica no PNCP é responsável pelos dados oficiais. [Perguntas e respostas do PNCP](https://www.gov.br/pncp/pt-br/pncp/perguntas-e-respostas)
 
 A listagem e os alertas mostram só a fonte ativa. Editais simulados e reais mantêm históricos próprios. Se o PNCP estiver indisponível, a coleta informa a falha e os editais oficiais já gravados permanecem disponíveis.
 

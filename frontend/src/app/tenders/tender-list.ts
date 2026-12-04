@@ -3,8 +3,10 @@ import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { Subscription, timer } from 'rxjs';
-import { errorMessage, MockStage, RadarApi, states, statusLabel, Tender, TenderPage, TenderSort, TenderStatus } from '../shared/radar-api';
+import { catchError, exhaustMap, filter, of, Subscription, timer } from 'rxjs';
+import {
+  errorMessage, MockStage, PncpProgress, pncpIsActive, RadarApi, states, statusLabel, Tender, TenderPage, TenderSort, TenderStatus,
+} from '../shared/radar-api';
 import { Session } from '../shared/session';
 import {
   initialTenderListState, readTenderListState, restoreTenderListState, saveTenderListState, tenderListParams, TenderListState,
@@ -28,6 +30,12 @@ export class TenderList {
   readonly result = signal<TenderPage | null>(null);
   readonly loading = signal(true);
   readonly collecting = signal(false);
+  readonly pncpProgress = signal<PncpProgress | null>(null);
+  readonly progressError = signal('');
+  readonly pncpActive = computed(() => {
+    const progress = this.pncpProgress();
+    return progress !== null && pncpIsActive(progress);
+  });
   readonly notice = signal('');
   readonly listError = signal('');
   readonly collectionError = signal('');
@@ -43,6 +51,20 @@ export class TenderList {
   stage: MockStage = '';
 
   constructor() {
+    if (this.session.operator()) {
+      timer(0, 1500).pipe(
+        filter(() => this.result()?.source === 'PNCP' && !this.collecting()),
+        exhaustMap(() => this.api.pncpProgress().pipe(catchError(() => {
+          this.progressError.set('A atualização do progresso falhou. Tentando novamente…');
+          return of(undefined);
+        }))),
+        takeUntilDestroyed(this.destroy),
+      ).subscribe(progress => {
+        if (progress === undefined) return;
+        this.progressError.set('');
+        if (progress && !this.collecting()) this.updateProgress(progress);
+      });
+    }
     this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroy)).subscribe(params => {
       if (!['q', 'uf', 'status', 'sort', 'page'].some(key => params.has(key))) {
         void this.navigate(restoreTenderListState(), true);
@@ -121,28 +143,48 @@ export class TenderList {
   }
 
   collect(): void {
+    if (this.collecting() || this.pncpActive()) return;
     this.collecting.set(true);
     this.collectionError.set('');
     this.notice.set('');
     this.api.collect(this.result()?.source === 'MOCK' ? this.stage : '').pipe(takeUntilDestroyed(this.destroy)).subscribe({
       next: result => {
         this.collecting.set(false);
+        if ('status' in result) {
+          this.updateProgress(result);
+          return;
+        }
         const messages = [result.published === 0
           ? 'Nenhum edital encontrado na coleta.'
           : `${result.published} editais enviados para processamento.`];
         if (result.truncated) messages.push('A coleta cobriu parte do recorte configurado.');
         if (result.skipped) messages.push(`Registros com dados incompletos ou inválidos: ${result.skipped}.`);
         this.notice.set(messages.join(' '));
-        this.refresh?.unsubscribe();
-        this.refresh = timer(400, 1500).pipe(takeUntilDestroyed(this.destroy)).subscribe(index => {
-          if (!this.request || this.request.closed) this.load(true);
-          if (index === 3) this.refresh?.unsubscribe();
-        });
+        this.refreshResults();
       },
       error: error => {
         this.collecting.set(false);
         this.collectionError.set(errorMessage(error, 'Não foi possível iniciar a coleta.'));
       },
+    });
+  }
+
+  private updateProgress(progress: PncpProgress): void {
+    const previous = this.pncpProgress();
+    this.pncpProgress.set(progress);
+    const sameRun = previous?.correlationId === progress.correlationId;
+    if (sameRun && pncpIsActive(previous) && !pncpIsActive(progress)) {
+      this.refreshResults();
+    } else if (progress.published > (sameRun ? previous.published : 0) && (!this.request || this.request.closed)) {
+      this.load(true);
+    }
+  }
+
+  private refreshResults(): void {
+    this.refresh?.unsubscribe();
+    this.refresh = timer(400, 1500).pipe(takeUntilDestroyed(this.destroy)).subscribe(index => {
+      if (!this.request || this.request.closed) this.load(true);
+      if (index === 3) this.refresh?.unsubscribe();
     });
   }
 }

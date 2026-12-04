@@ -19,9 +19,9 @@
         </select>
       </label>
     }
-    <button class="secondary collection-button" type="button" (click)="collect()" [disabled]="collecting()"
-      [attr.aria-busy]="collecting()">
-      {{ collecting() ? 'Coletando…' : result()?.source === 'PNCP' ? 'Coletar do PNCP' : 'Disparar coleta' }}
+    <button class="secondary collection-button" type="button" (click)="collect()" [disabled]="collecting() || pncpActive()"
+      [attr.aria-busy]="collecting() || pncpActive()">
+      {{ collecting() || pncpActive() ? 'Coletando…' : result()?.source === 'PNCP' ? 'Coletar do PNCP' : 'Disparar coleta' }}
     </button>
     <span class="visually-hidden" role="status">{{ collecting() ? 'Coleta em andamento' : '' }}</span>
   </div>
@@ -30,6 +30,36 @@
 
 @if (notice()) { <p class="feedback success" role="status">{{ notice() }}</p> }
 @if (collectionError()) { <p class="feedback error" role="alert">{{ collectionError() }}</p> }
+@if (pncpProgress(); as progress) {
+  <section class="panel collection-progress" aria-labelledby="collection-title">
+    <div class="collection-progress-header">
+      <h2 id="collection-title">Coleta do PNCP</h2>
+      <p class="subtle tabular" role="status">
+        @switch (progress.status) {
+          @case ('QUEUED') { Na fila }
+          @case ('RUNNING') { {{ progress.stepsDone }} de {{ progress.totalSteps }} etapas }
+          @case ('COMPLETED') { Concluída }
+          @case ('PARTIAL') { Há períodos pendentes }
+          @case ('FAILED') { Falha na coleta }
+        }
+      </p>
+    </div>
+    @if (pncpActive()) {
+      <progress aria-label="Etapas da coleta do PNCP" [value]="progress.stepsDone" [max]="progress.totalSteps"></progress>
+    }
+    @if (progress.currentDay && progress.currentPage) {
+      <p class="subtle tabular">{{ progress.currentDay | date:'dd/MM/yyyy' }} · modalidade {{ progress.currentModality }} · página {{ progress.currentPage }}</p>
+    }
+    <p class="subtle tabular">{{ progress.pages }} páginas consultadas · {{ progress.published }} registros enviados
+      @if (progress.skipped) { · {{ progress.skipped }} registros inválidos }
+    </p>
+    @if (progress.pendingPeriods) {
+      <p class="subtle tabular">Períodos pendentes: {{ progress.pendingPeriods }} · mais antigo em {{ progress.oldestPending | date:'dd/MM/yyyy' }}</p>
+    }
+    @if (progress.error) { <p class="feedback error" role="alert">{{ progress.error }}</p> }
+  </section>
+}
+@if (progressError()) { <p class="feedback error" role="status">{{ progressError() }}</p> }
 
 <form class="panel filters" [class.filters-open]="filtersOpen()" (ngSubmit)="applyFilters()">
   @let count = activeFilterCount();

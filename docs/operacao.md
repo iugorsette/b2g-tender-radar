@@ -14,14 +14,14 @@ O arquivo `.env` é ignorado pelo Git. As variáveis do [exemplo](../.env.exampl
 | `RADAR_AUTH_READER_PASSWORD` | vazia | Habilita a conta opcional `reader`. |
 | `RADAR_INGESTION_SOURCE` | `pncp` | Fonte oficial. Use `mock` para a demonstração offline. |
 | `RADAR_INGESTION_ENABLED` | `true` | Habilita o agendamento. A API de disparo manual continua disponível com `false`. |
-| `RADAR_INGESTION_INTERVAL_MS` | `300000` | Intervalo em milissegundos após o fim de uma coleta agendada. |
+| `RADAR_INGESTION_INTERVAL_MS` | `300000` | Intervalo em milissegundos entre disparos do agendamento do PNCP, ou após a coleta no mock. |
 | `RADAR_MOCK_COUNT` | `12` | Quantidade de editais simulados, entre 1 e 200. |
 | `RADAR_MOCK_STAGE` | `ORIGINAL` | Cenário inicial. Alternativas: `AMENDED` e `SUSPENDED`. |
-| `RADAR_PNCP_LOOKBACK_DAYS` | `3` | Janela inclusiva em dias no fuso de Brasília, entre 1 e 30. |
+| `RADAR_PNCP_LOOKBACK_DAYS` | `3` | Janela inicial inclusiva em dias no fuso de Brasília, entre 1 e 30. Períodos pendentes anteriores continuam na fila. |
 | `RADAR_PNCP_MODALITIES` | `6,4` | Códigos de modalidade do PNCP separados por vírgula. Os padrões são pregão eletrônico e concorrência eletrônica. |
 | `RADAR_PNCP_UF` | vazia | UF passada à API oficial. Use, por exemplo, `SP` para recortar a coleta. |
 | `RADAR_PNCP_PAGE_SIZE` | `50` | Registros por página, de 10 a 50. |
-| `RADAR_PNCP_MAX_PAGES` | `2` | Páginas importadas por modalidade, de 1 a 20. No recorte limitado, uma consulta inicial identifica as últimas páginas. |
+| `RADAR_PNCP_MAX_PAGES` | `2` | Orçamento de páginas por modalidade e execução, de 1 a 20. As próximas páginas ficam registradas para outra coleta. |
 
 Os demais padrões do backend, como o atraso inicial do agendamento, o intervalo da outbox e as retentativas, estão em [`application.yml`](../backend/src/main/resources/application.yml).
 
@@ -47,7 +47,8 @@ Todas as rotas abaixo usam o prefixo `/api/v1`.
 | POST | `/session/logout` | Encerra a sessão e retorna `204`. |
 | GET | `/tenders` | Filtros opcionais `q`, `uf`, `status`. Ordenação pela última atualização com `sort=recent` (padrão) ou `sort=oldest`. Paginação com `page` a partir de 0 e `size` de 1 a 100 (padrão 12). Retorna `items`, `page`, `totalPages`, `totalItems` e a fonte ativa em `source`. |
 | GET | `/tenders/{id}` | UUID do edital. Retorna `tender` e `versions`, ou `404`. |
-| POST | `/ingestion/trigger` | Aceita `stage` para o mock. Retorna `202` com `correlationId`, `published`, `truncated` (coleta parcial por limite ou falha na consulta) e `skipped` (registros inválidos), após a confirmação do broker. Use `correlationId` para correlacionar os eventos do lote. |
+| POST | `/ingestion/trigger` | Retorna `202`. No PNCP, inicia ou devolve a execução em andamento, com o mesmo formato de `/ingestion/status`. No mock, aceita `stage` e retorna `correlationId`, `published`, `truncated` e `skipped` após confirmar o lote no broker. |
+| GET | `/ingestion/status` | Retorna a execução PNCP mais recente ou `204`. Inclui estado, etapas feitas e totais, páginas consultadas, registros confirmados e descartados, página em andamento, quantidade de períodos pendentes e a data do mais antigo. |
 | GET | `/profiles` | Lista os perfis no formato `{id, settings}`. |
 | POST | `/profiles` | Recebe o objeto de parâmetros do perfil em JSON e retorna `201` com `{id, settings}`. |
 | PUT | `/profiles/{id}` | Substitui os parâmetros do perfil, ou retorna `404`. |
@@ -57,13 +58,13 @@ Todas as rotas abaixo usam o prefixo `/api/v1`.
 | GET | `/ops/dlq` | `limit` de 1 a 100 (padrão 20). Retorna metadados e prévia das mensagens, que são recolocadas na fila. `replayCount` conta as republicações manuais da mensagem. |
 | POST | `/ops/dlq/reprocess` | `limit` de 1 a 100 (padrão 1). Retorna `reprocessed` com a contagem de republicações confirmadas. O consumidor processa em seguida. |
 
-`status` aceita `PUBLISHED`, `AMENDED` e `SUSPENDED`. Nas respostas produzidas por `ApiErrors`, `detail` traz o motivo de validação ou falha. A coleta pode retornar `409` quando outra está em andamento, `503` quando o broker falha e `502` quando uma falha no PNCP impede obter editais.
+`status` dos editais aceita `PUBLISHED`, `AMENDED` e `SUSPENDED`. A execução do PNCP passa por `QUEUED` e `RUNNING` e termina em `COMPLETED`, `PARTIAL` ou `FAILED`. Falhas do PNCP ou na publicação da página aparecem no progresso, com os períodos preservados para retomada. No mock, a coleta pode retornar `409` em caso de concorrência ou `503` quando o broker falha.
 
 O login em `/login` cria uma sessão no backend. Cada senha configurada deve ter pelo menos 12 caracteres e até 72 bytes. Uma senha vazia desabilita a conta correspondente. `reader` pode consultar a lista e o detalhe de editais. `operator` também pode usar perfis, alertas, coleta e DLQ. A API retorna `401` para clientes sem sessão válida e `403` para operações fora da permissão da conta ou mutações autenticadas sem um token CSRF válido. Para uso fora do loopback, configure HTTPS e cookies seguros na implantação.
 
 ## Cache de listagens
 
-A interface guarda as listas de editais e perfis em memória por até 20 segundos. Cada combinação de busca, filtros, ordenação e página tem sua própria entrada. A coleta manual invalida a lista de editais e as verificações seguintes consultam o servidor para acompanhar o processamento. Criar, editar ou excluir um perfil invalida a sua listagem.
+A interface guarda as listas de editais e perfis em memória por até 20 segundos. Cada combinação de busca, filtros, ordenação e página tem sua própria entrada. A tela de Editais acompanha a coleta do PNCP em segundo plano e atualiza os resultados conforme as páginas são confirmadas. Criar, editar ou excluir um perfil invalida a sua listagem.
 
 O detalhe de um edital e o histórico de alertas são consultados diretamente na API. A conexão SSE continua ativa na tela de monitoramento e recupera os alertas recentes ao reconectar.
 

@@ -6,6 +6,33 @@ export type TenderStatus = 'PUBLISHED' | 'AMENDED' | 'SUSPENDED';
 export type TenderSort = 'recent' | 'oldest';
 export type MockStage = '' | 'ORIGINAL' | 'AMENDED' | 'SUSPENDED';
 export type TenderSource = 'MOCK' | 'PNCP';
+export interface MockCollectionResult {
+  correlationId: string;
+  published: number;
+  truncated: boolean;
+  skipped: number;
+}
+
+export interface PncpProgress {
+  correlationId: string;
+  status: 'QUEUED' | 'RUNNING' | 'COMPLETED' | 'PARTIAL' | 'FAILED';
+  stepsDone: number;
+  totalSteps: number;
+  pages: number;
+  published: number;
+  skipped: number;
+  pendingPeriods: number;
+  oldestPending: string | null;
+  currentDay: string | null;
+  currentModality: number | null;
+  currentPage: number | null;
+  error: string | null;
+}
+
+export function pncpIsActive(progress: PncpProgress): boolean {
+  return progress.status === 'QUEUED' || progress.status === 'RUNNING';
+}
+
 export const tenderPageSize = 12;
 
 export const statusLabel: Record<TenderStatus, string> = {
@@ -108,10 +135,14 @@ export class RadarApi {
   }
 
   collect(stage: MockStage) {
-    const request = this.http.post<{ correlationId: string; published: number; truncated: boolean; skipped: number }>(`${this.base}/ingestion/trigger`, null, {
+    const request = this.http.post<MockCollectionResult | PncpProgress>(`${this.base}/ingestion/trigger`, null, {
       params: stage ? { stage } : {},
     });
     return this.tenderCache.invalidateAfter(request);
+  }
+
+  pncpProgress() {
+    return this.http.get<PncpProgress | null>(`${this.base}/ingestion/status`);
   }
 
   profiles() {
