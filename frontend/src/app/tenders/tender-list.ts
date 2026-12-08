@@ -8,13 +8,13 @@ import {
   errorMessage, MockStage, PncpProgress, pncpIsActive, RadarApi, states, statusLabel, Tender, TenderPage, TenderSort, TenderStatus,
 } from '../shared/radar-api';
 import { Session } from '../shared/session';
+import { RelativeTimePipe } from './relative-time.pipe';
 import {
   initialTenderListState, readTenderListState, restoreTenderListState, saveTenderListState, tenderListParams, TenderListState,
 } from './tender-list-state';
-import { formatUpdatedAgo } from './tender-update-time';
 
 @Component({
-  imports: [CurrencyPipe, DatePipe, FormsModule, RouterLink],
+  imports: [CurrencyPipe, DatePipe, FormsModule, RelativeTimePipe, RouterLink],
   templateUrl: './tender-list.html',
 })
 export class TenderList {
@@ -26,14 +26,10 @@ export class TenderList {
   private request?: Subscription;
   private refresh?: Subscription;
   private readonly listState = signal(initialTenderListState);
-  private readonly now = signal(Date.now());
+  protected readonly now = signal(Date.now());
 
   readonly states = states;
   readonly result = signal<TenderPage | null>(null);
-  readonly updatedAgo = computed(() => {
-    const now = this.now();
-    return new Map(this.result()?.items.map(tender => [tender.id, formatUpdatedAgo(tender.updatedAt, now)]));
-  });
   readonly loading = signal(true);
   readonly collecting = signal(false);
   readonly pncpProgress = signal<PncpProgress | null>(null);

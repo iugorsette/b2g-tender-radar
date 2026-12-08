@@ -144,7 +144,7 @@
                 <td class="tender-number nowrap">{{ (tender.snapshot.estimatedValue | currency:'BRL') ?? '—' }}</td>
                 <td class="tender-number nowrap tender-updated">
                   <time [attr.datetime]="tender.updatedAt">{{ tender.updatedAt | date:'dd/MM/yyyy HH:mm':'-0300' }}</time>
-                  <span class="tender-relative">{{ updatedAgo().get(tender.id) }}</span>
+                  <span class="tender-relative">{{ tender.updatedAt | relativeTime: now() }}</span>
                 </td>
               </tr>
             }
@@ -171,7 +171,7 @@
                   <dt>Atualizado no Radar</dt>
                   <dd class="tender-updated">
                     <time [attr.datetime]="tender.updatedAt">{{ tender.updatedAt | date:'dd/MM/yyyy HH:mm':'-0300' }}</time>
-                    <span class="tender-relative">{{ updatedAgo().get(tender.id) }}</span>
+                    <span class="tender-relative">{{ tender.updatedAt | relativeTime: now() }}</span>
                   </dd>
                 </div>
               </dl>
