@@ -4,6 +4,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { Subscription } from 'rxjs';
+import { JoinPipe } from '../shared/join.pipe';
 import { errorMessage, Profile, RadarApi, statusLabel, TenderAlert } from '../shared/radar-api';
 
 function blank() {
@@ -15,7 +16,7 @@ function terms(value: string): string[] {
 }
 
 @Component({
-  imports: [CurrencyPipe, DatePipe, FormsModule, RouterLink],
+  imports: [CurrencyPipe, DatePipe, FormsModule, JoinPipe, RouterLink],
   templateUrl: './profiles.html',
 })
 export class Profiles {

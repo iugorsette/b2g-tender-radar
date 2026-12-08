@@ -63,7 +63,7 @@
                 {{ profile.settings.active ? 'Ativo' : 'Inativo' }}
               </span>
             </div>
-            <p>{{ profile.settings.keywords.join(', ') || 'Todas as palavras-chave' }} · {{ profile.settings.ufs.join(', ') || 'Todas as UFs' }}</p>
+            <p>{{ (profile.settings.keywords | join) || 'Todas as palavras-chave' }} · {{ (profile.settings.ufs | join) || 'Todas as UFs' }}</p>
             @if (profile.settings.minValue !== null || profile.settings.maxValue !== null) {
               <p class="tabular">{{ (profile.settings.minValue | currency:'BRL') ?? 'Sem mínimo' }} a
                 {{ (profile.settings.maxValue | currency:'BRL') ?? 'sem máximo' }}</p>

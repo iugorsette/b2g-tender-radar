@@ -1,5 +1,5 @@
 import { HttpClient, HttpErrorResponse, HttpInterceptorFn, HttpParams } from '@angular/common/http';
-import { inject, Injectable, signal } from '@angular/core';
+import { computed, inject, Injectable, signal } from '@angular/core';
 import { CanActivateFn, Router } from '@angular/router';
 import { firstValueFrom, switchMap, tap } from 'rxjs';
 
@@ -26,10 +26,7 @@ export class Session {
   private readonly http = inject(HttpClient);
   private readonly current = signal<{ operator: boolean } | null>(null);
   readonly access = this.current.asReadonly();
-
-  operator(): boolean {
-    return this.current()?.operator ?? false;
-  }
+  readonly operator = computed(() => this.current()?.operator ?? false);
 
   async initialize(): Promise<void> {
     try {

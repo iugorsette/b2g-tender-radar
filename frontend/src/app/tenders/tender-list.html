@@ -140,7 +140,7 @@
                   </small>
                 </td>
                 <td>{{ tender.snapshot.uf }}</td>
-                <td><span [class]="'status ' + tender.status">{{ tenderStatus(tender) }}</span></td>
+                <td><span [class]="'status ' + tender.status">{{ tender.status | tenderStatus: tender.snapshot.sourceStatus }}</span></td>
                 <td class="tender-number nowrap">{{ (tender.snapshot.estimatedValue | currency:'BRL') ?? '—' }}</td>
                 <td class="tender-number nowrap tender-updated">
                   <time [attr.datetime]="tender.updatedAt">{{ tender.updatedAt | date:'dd/MM/yyyy HH:mm':'-0300' }}</time>
@@ -157,7 +157,7 @@
             <a class="tender-card" [routerLink]="['/tenders', tender.id]" queryParamsHandling="preserve"
               [attr.aria-labelledby]="'tender-title-' + tender.id">
               <div class="tender-card-heading">
-                <span [class]="'status ' + tender.status">{{ tenderStatus(tender) }}</span>
+                <span [class]="'status ' + tender.status">{{ tender.status | tenderStatus: tender.snapshot.sourceStatus }}</span>
                 <span class="subtle">{{ tender.snapshot.uf }}</span>
               </div>
               <h3 class="tender-title" [id]="'tender-title-' + tender.id">{{ tender.snapshot.title }}</h3>

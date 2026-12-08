@@ -5,16 +5,17 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { catchError, exhaustMap, filter, of, Subscription, timer } from 'rxjs';
 import {
-  errorMessage, MockStage, PncpProgress, pncpIsActive, RadarApi, states, statusLabel, Tender, TenderPage, TenderSort, TenderStatus,
+  errorMessage, MockStage, PncpProgress, pncpIsActive, RadarApi, states, TenderPage, TenderSort, TenderStatus,
 } from '../shared/radar-api';
 import { Session } from '../shared/session';
 import { RelativeTimePipe } from './relative-time.pipe';
 import {
   initialTenderListState, readTenderListState, restoreTenderListState, saveTenderListState, tenderListParams, TenderListState,
 } from './tender-list-state';
+import { TenderStatusPipe } from './tender-status.pipe';
 
 @Component({
-  imports: [CurrencyPipe, DatePipe, FormsModule, RelativeTimePipe, RouterLink],
+  imports: [CurrencyPipe, DatePipe, FormsModule, RelativeTimePipe, RouterLink, TenderStatusPipe],
   templateUrl: './tender-list.html',
 })
 export class TenderList {
@@ -105,13 +106,6 @@ export class TenderList {
     void this.navigate({ ...this.listState(), page }).then(changed => {
       if (changed) resultsTitle.focus();
     });
-  }
-
-  tenderStatus(tender: Tender): string {
-    if (tender.status === 'SUSPENDED' && tender.snapshot.sourceStatus) {
-      return tender.snapshot.sourceStatus;
-    }
-    return statusLabel[tender.status];
   }
 
   private navigate(state: TenderListState, replaceUrl = false): Promise<boolean> {
