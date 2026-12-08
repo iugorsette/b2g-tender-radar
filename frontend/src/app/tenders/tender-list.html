@@ -142,8 +142,9 @@
                 <td>{{ tender.snapshot.uf }}</td>
                 <td><span [class]="'status ' + tender.status">{{ tenderStatus(tender) }}</span></td>
                 <td class="tender-number nowrap">{{ (tender.snapshot.estimatedValue | currency:'BRL') ?? '—' }}</td>
-                <td class="tender-number nowrap">
+                <td class="tender-number nowrap tender-updated">
                   <time [attr.datetime]="tender.updatedAt">{{ tender.updatedAt | date:'dd/MM/yyyy HH:mm':'-0300' }}</time>
+                  <span class="tender-relative">{{ updatedAgo().get(tender.id) }}</span>
                 </td>
               </tr>
             }
@@ -168,7 +169,10 @@
                 </div>
                 <div>
                   <dt>Atualizado no Radar</dt>
-                  <dd><time [attr.datetime]="tender.updatedAt">{{ tender.updatedAt | date:'dd/MM/yyyy HH:mm':'-0300' }}</time></dd>
+                  <dd class="tender-updated">
+                    <time [attr.datetime]="tender.updatedAt">{{ tender.updatedAt | date:'dd/MM/yyyy HH:mm':'-0300' }}</time>
+                    <span class="tender-relative">{{ updatedAgo().get(tender.id) }}</span>
+                  </dd>
                 </div>
               </dl>
             </a>

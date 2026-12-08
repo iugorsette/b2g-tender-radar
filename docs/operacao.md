@@ -159,11 +159,12 @@ docker run --rm --network b2g-tender-radar_default \
 
 A suíte cobre os critérios de correspondência, publicação e retificação, suspensão, observações antigas, duplicidade de entrega (inclusive concorrente), a persistência da outbox e a coleta paginada do PNCP com respostas HTTP simuladas. A integração exercita a transação do consumidor com PostgreSQL.
 
-Para compilar a interface fora do Docker, use Node 24:
+Use Node 24 para testar e compilar a interface fora do Docker.
 
 ```sh
 cd frontend
 npm ci
+npm test
 npm run build
 ```
 

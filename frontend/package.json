@@ -4,7 +4,8 @@
   "private": true,
   "scripts": {
     "start": "ng serve --proxy-config proxy.conf.json",
-    "build": "ng build"
+    "build": "ng build",
+    "test": "node --test test/*.test.ts"
   },
   "dependencies": {
     "@angular/common": "21.2.26",

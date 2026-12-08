@@ -1,22 +1,37 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { Session } from './shared/session';
+
+const sidebarStorageKey = 'radar.sidebarCollapsed';
 
 @Component({
   selector: 'radar-app',
   imports: [RouterLink, RouterLinkActive, RouterOutlet],
-  host: { '[class.authenticated]': 'session.access() !== null' },
+  host: {
+    '[class.authenticated]': 'session.access() !== null',
+    '[class.sidebar-collapsed]': 'sidebarCollapsed()',
+  },
   template: `
     @if (session.access()) {
       <aside class="sidebar">
-        <a class="brand" routerLink="/tenders">
+        <a class="brand" routerLink="/tenders" aria-label="Radar de Editais">
           <img class="radar-mark" src="favicon.png" alt="" width="32" height="32">
-          <span>Radar de Editais <small>Compras públicas</small></span>
+          <span class="brand-label">Radar de Editais <small>Compras públicas</small></span>
         </a>
-        <nav aria-label="Navegação principal">
-          <a routerLink="/tenders" routerLinkActive="selected" ariaCurrentWhenActive="page"><span aria-hidden="true">▤</span> Editais</a>
+        <button class="sidebar-toggle" type="button" aria-controls="sidebar-nav"
+          [attr.aria-expanded]="!sidebarCollapsed()" [attr.title]="sidebarToggleLabel()"
+          [attr.aria-label]="sidebarToggleLabel()" (click)="toggleSidebar()">
+          <span class="sidebar-chevron" aria-hidden="true"></span>
+          <span class="sidebar-toggle-label">{{ sidebarToggleLabel() }}</span>
+        </button>
+        <nav id="sidebar-nav" aria-label="Navegação principal">
+          <a routerLink="/tenders" routerLinkActive="selected" ariaCurrentWhenActive="page" aria-label="Editais" title="Editais">
+            <span class="sidebar-icon" aria-hidden="true">▤</span><span class="sidebar-link-label">Editais</span>
+          </a>
           @if (session.operator()) {
-            <a routerLink="/profiles" routerLinkActive="selected" ariaCurrentWhenActive="page"><span aria-hidden="true">◉</span> Monitoramento</a>
+            <a routerLink="/profiles" routerLinkActive="selected" ariaCurrentWhenActive="page" aria-label="Monitoramento" title="Monitoramento">
+              <span class="sidebar-icon" aria-hidden="true">◉</span><span class="sidebar-link-label">Monitoramento</span>
+            </a>
           }
         </nav>
         <div class="sidebar-account">
@@ -35,6 +50,8 @@ import { Session } from './shared/session';
 })
 export class App {
   readonly session = inject(Session);
+  readonly sidebarCollapsed = signal(this.restoreSidebar());
+  readonly sidebarToggleLabel = computed(() => this.sidebarCollapsed() ? 'Expandir menu' : 'Recolher menu');
   readonly loggingOut = signal(false);
   readonly logoutError = signal('');
 
@@ -48,5 +65,23 @@ export class App {
         this.logoutError.set('Não foi possível encerrar a sessão. Tente novamente.');
       },
     });
+  }
+
+  toggleSidebar(): void {
+    const collapsed = !this.sidebarCollapsed();
+    this.sidebarCollapsed.set(collapsed);
+    try {
+      localStorage.setItem(sidebarStorageKey, String(collapsed));
+    } catch {
+      // The current page can still change the menu when storage is disabled.
+    }
+  }
+
+  private restoreSidebar(): boolean {
+    try {
+      return localStorage.getItem(sidebarStorageKey) === 'true';
+    } catch {
+      return false;
+    }
   }
 }

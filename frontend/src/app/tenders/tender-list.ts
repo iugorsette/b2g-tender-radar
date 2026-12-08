@@ -11,6 +11,7 @@ import { Session } from '../shared/session';
 import {
   initialTenderListState, readTenderListState, restoreTenderListState, saveTenderListState, tenderListParams, TenderListState,
 } from './tender-list-state';
+import { formatUpdatedAgo } from './tender-update-time';
 
 @Component({
   imports: [CurrencyPipe, DatePipe, FormsModule, RouterLink],
@@ -25,9 +26,14 @@ export class TenderList {
   private request?: Subscription;
   private refresh?: Subscription;
   private readonly listState = signal(initialTenderListState);
+  private readonly now = signal(Date.now());
 
   readonly states = states;
   readonly result = signal<TenderPage | null>(null);
+  readonly updatedAgo = computed(() => {
+    const now = this.now();
+    return new Map(this.result()?.items.map(tender => [tender.id, formatUpdatedAgo(tender.updatedAt, now)]));
+  });
   readonly loading = signal(true);
   readonly collecting = signal(false);
   readonly pncpProgress = signal<PncpProgress | null>(null);
@@ -51,6 +57,7 @@ export class TenderList {
   stage: MockStage = '';
 
   constructor() {
+    timer(0, 15_000).pipe(takeUntilDestroyed(this.destroy)).subscribe(() => this.now.set(Date.now()));
     if (this.session.operator()) {
       timer(0, 1500).pipe(
         filter(() => this.result()?.source === 'PNCP' && !this.collecting()),
