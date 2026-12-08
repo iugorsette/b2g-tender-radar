@@ -104,10 +104,17 @@
 <section class="panel results" aria-labelledby="results-title" [attr.aria-busy]="loading()">
   <div class="panel-header">
     <h2 #resultsTitle id="results-title" tabindex="-1">Resultados</h2>
-    @if (!loading() && result(); as page) {
-      <span class="subtle tabular" aria-live="polite">
-        {{ page.totalItems }} {{ page.totalItems === 1 ? 'edital' : 'editais' }}
-      </span>
+    @if (result(); as page) {
+      <div class="result-controls">
+        <span class="subtle tabular" aria-live="polite">
+          @if (!loading()) { {{ page.totalItems }} {{ page.totalItems === 1 ? 'edital' : 'editais' }} }
+        </span>
+        <label class="field page-size">Por página
+          <select class="tabular" [ngModel]="pageSize()" (ngModelChange)="changePageSize($event)">
+            @for (size of pageSizes; track size) { <option [ngValue]="size">{{ size }}</option> }
+          </select>
+        </label>
+      </div>
     }
   </div>
   @if (listError()) {

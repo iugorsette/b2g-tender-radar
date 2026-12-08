@@ -11,7 +11,8 @@ import { Session } from '../shared/session';
 import { PncpFollow } from './pncp-follow';
 import { RelativeTimePipe } from './relative-time.pipe';
 import {
-  initialTenderListState, readTenderListState, restoreTenderListState, saveTenderListState, tenderListParams, TenderListState,
+  initialTenderListState, readTenderListState, restoreTenderListState, saveTenderListState, tenderListParams, tenderPageSizes,
+  TenderListState,
 } from './tender-list-state';
 import { TenderStatusPipe } from './tender-status.pipe';
 
@@ -35,6 +36,8 @@ export class TenderList {
   protected readonly now = signal(Date.now());
 
   readonly states = states;
+  readonly pageSizes = tenderPageSizes;
+  readonly pageSize = computed(() => this.listState().size);
   readonly result = signal<TenderPage | null>(null);
   readonly loading = signal(true);
   readonly collecting = signal(false);
@@ -81,7 +84,7 @@ export class TenderList {
       });
     }
     this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroy)).subscribe(params => {
-      if (!['q', 'uf', 'status', 'sort', 'page'].some(key => params.has(key))) {
+      if (!['q', 'uf', 'status', 'sort', 'page', 'size'].some(key => params.has(key))) {
         void this.navigate(restoreTenderListState(), true);
         return;
       }
@@ -100,7 +103,7 @@ export class TenderList {
   applyFilters(): void {
     this.filtersOpen.set(false);
     const query = this.query.trim();
-    void this.navigate({ query, uf: this.uf, status: this.status, sort: this.sort, page: 0 })
+    void this.navigate({ ...this.listState(), query, uf: this.uf, status: this.status, sort: this.sort, page: 0 })
       .then(changed => {
         if (!changed) this.load();
       });
@@ -119,6 +122,10 @@ export class TenderList {
     });
   }
 
+  changePageSize(size: TenderListState['size']): void {
+    void this.navigate({ ...this.listState(), size, page: 0 });
+  }
+
   private navigate(state: TenderListState, replaceUrl = false): Promise<boolean> {
     return this.router.navigate([], {
       relativeTo: this.route, queryParams: tenderListParams(state), replaceUrl,
@@ -130,7 +137,7 @@ export class TenderList {
     const state = this.listState();
     this.loading.set(!quiet);
     if (!quiet) this.listError.set('');
-    this.request = this.api.tenders(state.query, state.uf, state.status, state.page, state.sort, quiet)
+    this.request = this.api.tenders(state.query, state.uf, state.status, state.page, state.size, state.sort, quiet)
       .pipe(takeUntilDestroyed(this.destroy)).subscribe({
         next: result => {
           const lastPage = Math.max(0, result.totalPages - 1);

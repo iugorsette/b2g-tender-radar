@@ -202,6 +202,14 @@ async function checkWorkflow() {
   const updateTimes = page => page.items.map(item => item.updatedAt);
   assert.deepEqual(updateTimes(recent), updateTimes(oldest).toReversed());
   assert.notEqual(recent.items[0].id, oldest.items[0].id);
+  const secondPage = await request(api + '/tenders?page=1&size=5');
+  assert.equal(secondPage.page, 1);
+  assert.equal(secondPage.totalPages, 3);
+  assert.equal(secondPage.totalItems, 12);
+  assert.deepEqual(secondPage.items.map(item => item.id), recent.items.slice(5, 10).map(item => item.id));
+  const largePage = await request(api + '/tenders?size=100');
+  assert.equal(largePage.totalPages, 1);
+  assert.deepEqual(largePage.items.map(item => item.id), recent.items.map(item => item.id));
   await request(api + '/tenders?sort=invalid', { status: 400 });
 
   const profile = await request(api + '/profiles', {

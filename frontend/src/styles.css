@@ -95,7 +95,10 @@ app-login { display: block; width: min(100%, 25rem); }
 
 .panel { min-width: 0; background: var(--panel); border: 1px solid var(--border); border-radius: var(--panel-radius); box-shadow: 0 2px 5px #14283c07; }
 .panel-header { min-height: 62px; padding: 16px 20px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.panel-header > span { font-size: .875rem; }
+.panel-header > span, .result-controls > span { font-size: .875rem; }
+.result-controls { display: flex; align-items: center; gap: 12px; }
+.page-size { display: flex; align-items: center; white-space: nowrap; }
+.page-size select { width: auto; }
 .detail-panel { padding: 22px; margin-bottom: 16px; }
 .detail-panel h2 { margin-bottom: 14px; }
 .detail-panel p { line-height: 1.55; }
@@ -285,7 +288,8 @@ td small { display: block; margin-top: 4px; color: var(--muted); }
   .tender-card-data dt { font-size: .875rem; color: var(--muted); }
   .tender-card-data dd { margin: 3px 0 0; font-size: .875rem; font-weight: 650; overflow-wrap: anywhere; }
   .tender-card-data time { color: inherit; }
-  .results .panel-header { min-height: 50px; }
+  .results .panel-header { min-height: 50px; flex-wrap: wrap; }
+  .result-controls { flex-wrap: wrap; }
   .pagination { justify-content: space-between; gap: 6px; padding-inline: 12px; }
   .pagination button { padding-inline: 8px; }
   .pagination span { text-align: center; }

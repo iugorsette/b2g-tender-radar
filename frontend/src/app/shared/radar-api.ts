@@ -33,8 +33,6 @@ export function pncpIsActive(progress: PncpProgress): boolean {
   return progress.status === 'QUEUED' || progress.status === 'RUNNING';
 }
 
-export const tenderPageSize = 12;
-
 export const statusLabel: Record<TenderStatus, string> = {
   PUBLISHED: 'Publicado', AMENDED: 'Retificado', SUSPENDED: 'Suspenso',
 };
@@ -122,8 +120,8 @@ export class RadarApi {
   private readonly tenderCache = new QueryCache<TenderPage>();
   private readonly profileCache = new QueryCache<Profile[]>();
 
-  tenders(q: string, uf: string, status: string, page: number, sort: TenderSort, refresh = false) {
-    let params = new HttpParams().set('q', q).set('page', page).set('size', tenderPageSize).set('sort', sort);
+  tenders(q: string, uf: string, status: string, page: number, size: number, sort: TenderSort, refresh = false) {
+    let params = new HttpParams().set('q', q).set('page', page).set('size', size).set('sort', sort);
     if (uf) params = params.set('uf', uf);
     if (status) params = params.set('status', status);
     return this.tenderCache.get(params.toString(),
