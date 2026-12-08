@@ -121,6 +121,7 @@
               <th scope="col">Situação</th>
               <th scope="col" class="tender-number">Valor estimado</th>
               <th scope="col" class="tender-number">Atualizado no Radar</th>
+              <th scope="col"><span class="visually-hidden">Salvar edital</span></th>
             </tr>
           </thead>
           <tbody>
@@ -141,6 +142,7 @@
                   <time [attr.datetime]="tender.updatedAt">{{ tender.updatedAt | date:'dd/MM/yyyy HH:mm':'-0300' }}</time>
                   <span class="tender-relative">{{ tender.updatedAt | relativeTime: now() }}</span>
                 </td>
+                <td class="tender-save-cell"><radar-tender-save [tender]="tender" [compact]="true" /></td>
               </tr>
             }
           </tbody>
@@ -171,6 +173,7 @@
                 </div>
               </dl>
             </a>
+            <radar-tender-save class="tender-card-save" [tender]="tender" [compact]="true" />
           </li>
         }
       </ul>

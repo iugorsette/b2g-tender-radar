@@ -172,6 +172,8 @@ Para conferir o painel de coleta, entre como operador durante uma execução age
 
 Para conferir a paginação, mude **Por página** depois de aplicar um filtro. A lista volta à primeira página com o filtro ativo. Abra um edital e volte para conferir se o tamanho e a página foram restaurados. Em uma janela estreita, role até o fim da lista e confira se a marca e a saída continuam no topo, os atalhos continuam na parte inferior e a paginação está acessível acima da barra.
 
+Para conferir **Meus editais**, salve um item pela lista e outro pelo detalhe. Abra **Meus editais** no menu, recarregue a página e confira os dois itens. Abra um deles, volte à lista de salvos e remova-o. Confira também se o ícone na listagem perde a marcação após a remoção.
+
 ### Teste ponta a ponta local
 
 Na raiz, com Docker e Docker Compose, execute:

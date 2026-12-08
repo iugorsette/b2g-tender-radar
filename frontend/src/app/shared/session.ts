@@ -18,6 +18,9 @@ export const requireSession: HttpInterceptorFn = (request, next) => next(request
 export const requireOperator: CanActivateFn = () =>
   inject(Session).operator() || inject(Router).createUrlTree(['/tenders']);
 
+export const requireAuthenticated: CanActivateFn = () =>
+  inject(Session).access() !== null || inject(Router).createUrlTree(['/login']);
+
 export const requireGuest: CanActivateFn = () =>
   !inject(Session).access() || inject(Router).createUrlTree(['/tenders']);
 

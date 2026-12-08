@@ -1,10 +1,11 @@
 import { CurrencyPipe, DatePipe } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { catchError, map, of, switchMap } from 'rxjs';
 import { errorMessage, RadarApi, Snapshot, statusLabel, Tender, TenderVersion } from '../shared/radar-api';
+import { TenderSaveButton } from './tender-save-button';
 
 type Detail = { tender: Tender; versions: TenderVersion[] };
 const fields: { key: keyof Snapshot; label: string }[] = [
@@ -18,11 +19,13 @@ const fields: { key: keyof Snapshot; label: string }[] = [
 ];
 
 @Component({
-  imports: [CurrencyPipe, DatePipe, FormsModule, RouterLink],
+  imports: [CurrencyPipe, DatePipe, FormsModule, RouterLink, TenderSaveButton],
   templateUrl: './tender-detail.html',
 })
 export class TenderDetail {
   private readonly api = inject(RadarApi);
+  private readonly route = inject(ActivatedRoute);
+  protected readonly fromSaved = toSignal(this.route.queryParamMap.pipe(map(params => params.get('from') === 'saved')));
   readonly data = signal<Detail | null>(null);
   readonly loading = signal(true);
   readonly error = signal('');
@@ -49,7 +52,7 @@ export class TenderDetail {
   });
 
   constructor() {
-    inject(ActivatedRoute).paramMap.pipe(
+    this.route.paramMap.pipe(
       switchMap(params => {
         this.loading.set(true);
         this.error.set('');

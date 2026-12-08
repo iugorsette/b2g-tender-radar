@@ -1,4 +1,8 @@
-<a class="back-link" routerLink="/tenders" queryParamsHandling="preserve">Voltar aos editais</a>
+@if (fromSaved()) {
+  <a class="back-link" routerLink="/saved-tenders">Voltar para Meus editais</a>
+} @else {
+  <a class="back-link" routerLink="/tenders" queryParamsHandling="preserve">Voltar aos editais</a>
+}
 @if (loading()) { <p class="empty" role="status">Carregando edital…</p> }
 @if (error()) { <p class="feedback error" role="alert">{{ error() }}</p> }
 @if (data(); as detail) {
@@ -19,11 +23,14 @@
           <dd class="tabular">{{ (snapshot.estimatedValue | currency:'BRL') ?? 'Não informado' }}</dd></div>
       </dl>
     </div>
-    @if (snapshot.source === 'PNCP' && snapshot.sourceUrl; as sourceUrl) {
-      <a class="action-link primary" [href]="sourceUrl" target="_blank" rel="noopener noreferrer">
-        Abrir edital no PNCP
-      </a>
-    }
+    <div class="tender-detail-actions">
+      <radar-tender-save [tender]="tender" />
+      @if (snapshot.source === 'PNCP' && snapshot.sourceUrl; as sourceUrl) {
+        <a class="action-link primary" [href]="sourceUrl" target="_blank" rel="noopener noreferrer">
+          Abrir edital no PNCP
+        </a>
+      }
+    </div>
   </header>
 
   <section class="panel detail-panel" aria-labelledby="object-heading">

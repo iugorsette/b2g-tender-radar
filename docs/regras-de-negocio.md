@@ -67,6 +67,10 @@ No PNCP, suspensão, revogação e anulação entram no grupo de editais interro
 - O detalhe apresenta o estado atual e as revisões da mais recente para a mais antiga. A comparação mostra mudanças de situação, título, descrição, valor, UF, URL, órgão publicador e situação oficial. A interface inicia com as duas últimas versões e permite escolher outras.
 - Os snapshots são completos e imutáveis. O contador de revisão exibido ao usuário corresponde ao conteúdo. O campo técnico `@Version` também pode mudar ao registrar uma observação sem revisão nova.
 
+## Meus editais
+
+Leitores e operadores podem salvar um edital pela lista ou pelo detalhe e acessá-lo em **Meus editais** no menu. É possível remover um item nessa tela ou desmarcá-lo onde foi salvo. A lista fica neste navegador, separada entre os perfis de leitor e operador. Ao abrir um item salvo, o Radar consulta o detalhe atual do edital.
+
 ## Perfis de monitoramento
 
 Em telas estreitas, **Notificações** e **Perfis** têm acessos separados. **Novo perfil** abre o formulário dentro de **Perfis**, com foco no campo **Nome**. Em telas largas, as duas seções aparecem lado a lado.

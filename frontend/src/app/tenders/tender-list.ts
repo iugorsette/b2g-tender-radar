@@ -15,9 +15,10 @@ import {
   TenderListState,
 } from './tender-list-state';
 import { TenderStatusPipe } from './tender-status.pipe';
+import { TenderSaveButton } from './tender-save-button';
 
 @Component({
-  imports: [CurrencyPipe, DatePipe, FormsModule, RelativeTimePipe, RouterLink, TenderStatusPipe],
+  imports: [CurrencyPipe, DatePipe, FormsModule, RelativeTimePipe, RouterLink, TenderSaveButton, TenderStatusPipe],
   templateUrl: './tender-list.html',
 })
 export class TenderList {
