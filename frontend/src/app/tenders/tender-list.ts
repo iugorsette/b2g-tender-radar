@@ -3,11 +3,12 @@ import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { catchError, exhaustMap, filter, of, Subscription, timer } from 'rxjs';
+import { catchError, exhaustMap, filter, of, Subject, Subscription, takeUntil, timer } from 'rxjs';
 import {
   errorMessage, MockStage, PncpProgress, pncpIsActive, RadarApi, states, TenderPage, TenderSort, TenderStatus,
 } from '../shared/radar-api';
 import { Session } from '../shared/session';
+import { PncpFollow } from './pncp-follow';
 import { RelativeTimePipe } from './relative-time.pipe';
 import {
   initialTenderListState, readTenderListState, restoreTenderListState, saveTenderListState, tenderListParams, TenderListState,
@@ -24,21 +25,31 @@ export class TenderList {
   private readonly destroy = inject(DestroyRef);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
+  private readonly follow = inject(PncpFollow);
   private request?: Subscription;
   private refresh?: Subscription;
   private readonly listState = signal(initialTenderListState);
+  private readonly latestPncpProgress = signal<PncpProgress | null>(null);
+  private readonly collectionRequested = new Subject<void>();
+  private readonly progressPollingFailed = signal(false);
   protected readonly now = signal(Date.now());
 
   readonly states = states;
   readonly result = signal<TenderPage | null>(null);
   readonly loading = signal(true);
   readonly collecting = signal(false);
-  readonly pncpProgress = signal<PncpProgress | null>(null);
-  readonly progressError = signal('');
+  readonly pncpProgress = computed(() => {
+    const latest = this.latestPncpProgress();
+    return latest?.correlationId === this.follow.correlationId() ? latest : null;
+  });
   readonly pncpActive = computed(() => {
     const progress = this.pncpProgress();
     return progress !== null && pncpIsActive(progress);
   });
+  readonly progressError = computed(() =>
+    this.progressPollingFailed() && this.follow.correlationId() !== null
+      && (this.pncpActive() || this.latestPncpProgress() === null),
+  );
   readonly notice = signal('');
   readonly listError = signal('');
   readonly collectionError = signal('');
@@ -58,15 +69,15 @@ export class TenderList {
     if (this.session.operator()) {
       timer(0, 1500).pipe(
         filter(() => this.result()?.source === 'PNCP' && !this.collecting()),
-        exhaustMap(() => this.api.pncpProgress().pipe(catchError(() => {
-          this.progressError.set('A atualização do progresso falhou. Tentando novamente…');
-          return of(undefined);
-        }))),
+        exhaustMap(() => this.api.pncpProgress().pipe(
+          catchError(() => of(undefined)),
+          takeUntil(this.collectionRequested),
+        )),
         takeUntilDestroyed(this.destroy),
       ).subscribe(progress => {
-        if (progress === undefined) return;
-        this.progressError.set('');
-        if (progress && !this.collecting()) this.updateProgress(progress);
+        this.progressPollingFailed.set(progress === undefined);
+        if (progress) this.updateProgress(progress);
+        if (progress === null) this.latestPncpProgress.set(null);
       });
     }
     this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroy)).subscribe(params => {
@@ -141,13 +152,21 @@ export class TenderList {
 
   collect(): void {
     if (this.collecting() || this.pncpActive()) return;
-    this.collecting.set(true);
     this.collectionError.set('');
     this.notice.set('');
+    const current = this.latestPncpProgress();
+    if (this.result()?.source === 'PNCP' && current && pncpIsActive(current)) {
+      this.follow.correlationId.set(current.correlationId);
+      return;
+    }
+    this.collecting.set(true);
+    this.collectionRequested.next();
     this.api.collect(this.result()?.source === 'MOCK' ? this.stage : '').pipe(takeUntilDestroyed(this.destroy)).subscribe({
       next: result => {
         this.collecting.set(false);
         if ('status' in result) {
+          this.follow.correlationId.set(result.correlationId);
+          this.progressPollingFailed.set(false);
           this.updateProgress(result);
           return;
         }
@@ -167,8 +186,8 @@ export class TenderList {
   }
 
   private updateProgress(progress: PncpProgress): void {
-    const previous = this.pncpProgress();
-    this.pncpProgress.set(progress);
+    const previous = this.latestPncpProgress();
+    this.latestPncpProgress.set(progress);
     const sameRun = previous?.correlationId === progress.correlationId;
     if (sameRun && pncpIsActive(previous) && !pncpIsActive(progress)) {
       this.refreshResults();

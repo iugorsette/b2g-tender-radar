@@ -10,7 +10,9 @@ Cada coleta tem um `correlationId` e cada item publicado recebe um `eventId`. No
 
 ### Editais reais e origem
 
-O Radar começa pelos pregões e concorrências eletrônicas dos últimos três dias de calendário por padrão, contando o dia atual. Ele registra as páginas pendentes por data e modalidade, respeitando a UF configurada. Ao atingir o orçamento ou encontrar uma falha, mantém os períodos pendentes para outra execução, inclusive os que já saíram da janela inicial. A tela mostra o progresso da execução, a quantidade enviada ao RabbitMQ e o período pendente mais antigo. O usuário pode filtrar editais e navegar durante a coleta. O progresso é recuperado ao voltar à lista.
+O Radar começa pelos pregões e concorrências eletrônicas dos últimos três dias de calendário por padrão, contando o dia atual. Ele registra as páginas pendentes por data e modalidade, respeitando a UF configurada. Ao atingir o orçamento ou encontrar uma falha, mantém os períodos pendentes para outra execução, inclusive os que já saíram da janela inicial.
+
+O painel de progresso aparece depois que o operador clica em **Coletar do PNCP**. Se houver uma coleta em andamento, o botão passa a mostrar **Coletando…** e a tela acompanha essa execução. O painel mostra o progresso, a quantidade enviada ao RabbitMQ e o período pendente mais antigo. O operador pode filtrar editais ou abrir um detalhe e voltar à lista durante o acompanhamento. A próxima execução agendada fica em segundo plano até outro clique.
 
 O [recorte é configurável](operacao.md#ambiente-local). O detalhe exibe o órgão publicador, o número de controle, a situação informada no PNCP e o link oficial. Consulte a publicação e seus anexos para confirmar prazos, requisitos e situação. O órgão ou entidade que publica no PNCP é responsável pelos dados oficiais. [Perguntas e respostas do PNCP](https://www.gov.br/pncp/pt-br/pncp/perguntas-e-respostas)
 

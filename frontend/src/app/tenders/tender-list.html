@@ -59,7 +59,7 @@
     @if (progress.error) { <p class="feedback error" role="alert">{{ progress.error }}</p> }
   </section>
 }
-@if (progressError()) { <p class="feedback error" role="status">{{ progressError() }}</p> }
+@if (progressError()) { <p class="feedback error" role="status">A atualização do progresso falhou. Tentando novamente…</p> }
 
 <form class="panel filters" [class.filters-open]="filtersOpen()" (ngSubmit)="applyFilters()">
   @let count = activeFilterCount();

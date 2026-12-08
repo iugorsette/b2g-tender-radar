@@ -64,7 +64,7 @@ O login em `/login` cria uma sessão no backend. Cada senha configurada deve ter
 
 ## Cache de listagens
 
-A interface guarda as listas de editais e perfis em memória por até 20 segundos. Cada combinação de busca, filtros, ordenação e página tem sua própria entrada. A tela de Editais acompanha a coleta do PNCP em segundo plano e atualiza os resultados conforme as páginas são confirmadas. Criar, editar ou excluir um perfil invalida a sua listagem.
+A interface guarda as listas de editais e perfis em memória por até 20 segundos. Cada combinação de busca, filtros, ordenação e página tem sua própria entrada. Para o operador, a tela de Editais consulta a coleta do PNCP em segundo plano e atualiza os resultados conforme as páginas são confirmadas. O painel de progresso só acompanha a execução escolhida ao clicar em **Coletar do PNCP**. Criar, editar ou excluir um perfil invalida a sua listagem.
 
 O detalhe de um edital e o histórico de alertas são consultados diretamente na API. A conexão SSE continua ativa na tela de monitoramento e recupera os alertas recentes ao reconectar.
 
@@ -167,6 +167,8 @@ npm ci
 npm test
 npm run build
 ```
+
+Para conferir o painel de coleta, entre como operador durante uma execução agendada do PNCP. Verifique que **Coletar do PNCP** está disponível e o painel está oculto. Clique e confira que o botão muda para **Coletando…**, o painel acompanha a execução existente e a aba Rede mostra apenas consultas de status, sem um novo disparo. Depois que a execução terminar, confira que o próximo agendamento fica oculto até outro clique.
 
 ### Teste ponta a ponta local
 
