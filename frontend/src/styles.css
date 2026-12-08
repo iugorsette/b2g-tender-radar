@@ -96,8 +96,7 @@ app-login { display: block; width: min(100%, 25rem); }
 
 .panel { min-width: 0; background: var(--panel); border: 1px solid var(--border); border-radius: var(--panel-radius); box-shadow: 0 2px 5px #14283c07; }
 .panel-header { min-height: 62px; padding: 16px 20px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.panel-header > span, .result-controls > span { font-size: .875rem; }
-.result-controls { display: flex; align-items: center; gap: 12px; }
+.panel-header > span { font-size: .875rem; }
 .page-size { display: flex; align-items: center; white-space: nowrap; }
 .page-size select { width: auto; }
 .detail-panel { padding: 22px; margin-bottom: 16px; }
@@ -180,7 +179,9 @@ td small { display: block; margin-top: 4px; color: var(--muted); }
 .nowrap { white-space: nowrap; }
 .subtle, .empty { color: var(--muted); }
 .empty { padding: 22px 20px; }
-.pagination { display: flex; align-items: center; justify-content: flex-end; gap: 12px; padding: 14px 20px; border-top: 1px solid var(--border); font-size: .875rem; }
+.results-footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 20px; border-top: 1px solid var(--border); font-size: .875rem; }
+.result-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.pagination { display: flex; align-items: center; gap: 12px; }
 .feedback { padding: 12px 14px; margin-bottom: 14px; border-radius: 7px; font-size: .925rem; }
 .panel > .feedback { margin-inline: 16px; }
 .back-link { display: inline-block; margin-bottom: 20px; font-weight: 650; }
@@ -291,13 +292,14 @@ td small { display: block; margin-top: 4px; color: var(--muted); }
   .tender-card-data dt { font-size: .875rem; color: var(--muted); }
   .tender-card-data dd { margin: 3px 0 0; font-size: .875rem; font-weight: 650; overflow-wrap: anywhere; }
   .tender-card-data time { color: inherit; }
-  .results .panel-header { min-height: 50px; flex-wrap: wrap; }
-  .result-controls { flex-wrap: wrap; }
-  .pagination { justify-content: space-between; gap: 6px; padding-inline: 12px; }
+  .results .panel-header { min-height: 50px; }
+  .results-footer { padding-inline: 12px; }
+  .pagination { justify-content: space-between; gap: 6px; }
   .pagination button { padding-inline: 8px; }
   .pagination span { text-align: center; }
 }
 @media (max-width: 620px) {
+  .results-footer > * { flex: 1 0 100%; justify-content: space-between; }
   .page-header { align-items: flex-start; flex-direction: column; }
   .tender-list-header { flex-flow: row wrap; align-items: center; gap: 12px; margin-bottom: 16px; }
   .tender-detail-header { gap: 14px; margin-bottom: 18px; }

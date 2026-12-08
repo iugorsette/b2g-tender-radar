@@ -104,18 +104,6 @@
 <section class="panel results" aria-labelledby="results-title" [attr.aria-busy]="loading()">
   <div class="panel-header">
     <h2 #resultsTitle id="results-title" tabindex="-1">Resultados</h2>
-    @if (result(); as page) {
-      <div class="result-controls">
-        <span class="subtle tabular" aria-live="polite">
-          @if (!loading()) { {{ page.totalItems }} {{ page.totalItems === 1 ? 'edital' : 'editais' }} }
-        </span>
-        <label class="field page-size">Por página
-          <select class="tabular" [ngModel]="pageSize()" (ngModelChange)="changePageSize($event)">
-            @for (size of pageSizes; track size) { <option [ngValue]="size">{{ size }}</option> }
-          </select>
-        </label>
-      </div>
-    }
   </div>
   @if (listError()) {
     <p class="feedback error" role="alert">{{ listError() }}</p>
@@ -189,14 +177,28 @@
     } @else {
       <p class="empty">Nenhum edital encontrado. {{ session.operator() ? 'Ajuste os filtros ou dispare uma coleta.' : 'Ajuste os filtros.' }}</p>
     }
-    @if (page.totalPages > 1) {
-      <nav class="pagination" aria-label="Páginas de editais">
-        <button class="secondary" type="button" [disabled]="page.page === 0"
-          (click)="goToPage(page.page - 1, resultsTitle)">Anterior</button>
-        <span class="tabular">Página {{ page.page + 1 }} de {{ page.totalPages }}</span>
-        <button class="secondary" type="button" [disabled]="page.page + 1 >= page.totalPages"
-          (click)="goToPage(page.page + 1, resultsTitle)">Próxima</button>
-      </nav>
-    }
+  }
+  @if (result(); as page) {
+    <footer class="results-footer">
+      <div class="result-controls">
+        <span class="subtle tabular" aria-live="polite">
+          @if (!loading()) { {{ page.totalItems }} {{ page.totalItems === 1 ? 'edital' : 'editais' }} }
+        </span>
+        <label class="field page-size">Por página
+          <select class="tabular" [ngModel]="pageSize()" (ngModelChange)="changePageSize($event)">
+            @for (size of pageSizes; track size) { <option [ngValue]="size">{{ size }}</option> }
+          </select>
+        </label>
+      </div>
+      @if (page.totalPages > 1) {
+        <nav class="pagination" aria-label="Páginas de editais">
+          <button class="secondary" type="button" [disabled]="loading() || page.page === 0"
+            (click)="goToPage(page.page - 1, resultsTitle)">Anterior</button>
+          <span class="tabular">Página {{ page.page + 1 }} de {{ page.totalPages }}</span>
+          <button class="secondary" type="button" [disabled]="loading() || page.page + 1 >= page.totalPages"
+            (click)="goToPage(page.page + 1, resultsTitle)">Próxima</button>
+        </nav>
+      }
+    </footer>
   }
 </section>
