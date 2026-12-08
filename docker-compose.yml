@@ -29,6 +29,10 @@ services:
       retries: 20
   backend:
     build: ./backend
+    develop:
+      watch:
+        - action: rebuild
+          path: ./backend
     environment:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/tenders
       SPRING_DATASOURCE_USERNAME: radar
@@ -55,6 +59,10 @@ services:
         condition: service_healthy
   frontend:
     build: ./frontend
+    develop:
+      watch:
+        - action: rebuild
+          path: ./frontend
     ports:
       - '127.0.0.1:8080:80'
     depends_on:

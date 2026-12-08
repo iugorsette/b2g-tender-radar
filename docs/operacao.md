@@ -8,6 +8,18 @@ O primeiro build baixa imagens e dependências. Por padrão a aplicação consul
 
 O arquivo `.env` é ignorado pelo Git. As variáveis do [exemplo](../.env.example) também podem ser fornecidas pelo shell.
 
+### Acompanhar mudanças durante o desenvolvimento
+
+Na raiz do projeto, rode:
+
+```sh
+docker compose up --build --watch
+```
+
+Ao salvar mudanças em `frontend/` ou `backend/`, o Compose reconstrói e recria o serviço correspondente. Mantenha o terminal aberto e atualize o navegador em `http://localhost:8080` após a reconstrução. Se o ambiente já estiver rodando, `docker compose watch --no-up` ativa o acompanhamento em um segundo terminal. [Docker Compose Watch](https://docs.docker.com/compose/how-tos/file-watch)
+
+### Configuração
+
 | Variável | Padrão | Uso |
 | --- | --- | --- |
 | `RADAR_AUTH_OPERATOR_PASSWORD` | vazia | Habilita a conta `operator`. |
