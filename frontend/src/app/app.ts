@@ -18,26 +18,39 @@ const sidebarStorageKey = 'radar.sidebarCollapsed';
           <img class="radar-mark" src="favicon.png" alt="" width="32" height="32">
           <span class="brand-label">Radar de Editais <small>Compras públicas</small></span>
         </a>
+        <nav id="sidebar-nav" aria-label="Navegação principal">
+          <a routerLink="/tenders" routerLinkActive="selected" ariaCurrentWhenActive="page" aria-label="Editais" title="Editais">
+            <svg class="sidebar-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+              stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M7 3h7l5 5v11a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z M14 3v5h5 M8 12h8 M8 16h8"/>
+            </svg>
+            <span class="sidebar-link-label">Editais</span>
+          </a>
+          @if (session.operator()) {
+            <a routerLink="/profiles" routerLinkActive="selected" ariaCurrentWhenActive="page" aria-label="Monitoramento" title="Monitoramento">
+              <svg class="sidebar-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9 M10 21h4"/>
+              </svg>
+              <span class="sidebar-link-label">Monitoramento</span>
+            </a>
+          }
+        </nav>
         <button class="sidebar-toggle" type="button" aria-controls="sidebar-nav"
           [attr.aria-expanded]="!sidebarCollapsed()" [attr.title]="sidebarToggleLabel()"
           [attr.aria-label]="sidebarToggleLabel()" (click)="toggleSidebar()">
           <span class="sidebar-chevron" aria-hidden="true"></span>
           <span class="sidebar-toggle-label">{{ sidebarToggleLabel() }}</span>
         </button>
-        <nav id="sidebar-nav" aria-label="Navegação principal">
-          <a routerLink="/tenders" routerLinkActive="selected" ariaCurrentWhenActive="page" aria-label="Editais" title="Editais">
-            <span class="sidebar-icon" aria-hidden="true">▤</span><span class="sidebar-link-label">Editais</span>
-          </a>
-          @if (session.operator()) {
-            <a routerLink="/profiles" routerLinkActive="selected" ariaCurrentWhenActive="page" aria-label="Monitoramento" title="Monitoramento">
-              <span class="sidebar-icon" aria-hidden="true">◉</span><span class="sidebar-link-label">Monitoramento</span>
-            </a>
-          }
-        </nav>
         <div class="sidebar-account">
           <span class="account-role">{{ session.operator() ? 'Operador' : 'Leitor' }}</span>
-          <button class="account-logout" type="button" (click)="logout()" [disabled]="loggingOut()">
-            {{ loggingOut() ? 'Saindo…' : 'Sair' }}
+          <button class="account-logout" type="button" (click)="logout()" [disabled]="loggingOut()"
+            [attr.aria-label]="loggingOut() ? 'Saindo…' : 'Sair'" title="Sair">
+            <svg class="logout-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+              stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M10 4H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h5 M10 12h10 M16 8l4 4-4 4"/>
+            </svg>
+            <span class="logout-label">{{ loggingOut() ? 'Saindo…' : 'Sair' }}</span>
           </button>
         </div>
       </aside>

@@ -170,7 +170,7 @@ npm run build
 
 Para conferir o painel de coleta, entre como operador durante uma execução agendada do PNCP. Verifique que **Coletar do PNCP** está disponível e o painel está oculto. Clique e confira que o botão muda para **Coletando…**, o painel acompanha a execução existente e a aba Rede mostra apenas consultas de status, sem um novo disparo. Depois que a execução terminar, confira que o próximo agendamento fica oculto até outro clique.
 
-Para conferir a paginação, mude **Por página** depois de aplicar um filtro. A lista volta à primeira página com o filtro ativo. Abra um edital e volte para conferir se o tamanho e a página foram restaurados.
+Para conferir a paginação, mude **Por página** depois de aplicar um filtro. A lista volta à primeira página com o filtro ativo. Abra um edital e volte para conferir se o tamanho e a página foram restaurados. Em uma janela estreita, role até o fim da lista e confira se a marca e a saída continuam no topo, os atalhos continuam na parte inferior e a paginação está acessível acima da barra.
 
 ### Teste ponta a ponta local
 
