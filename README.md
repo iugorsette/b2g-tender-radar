@@ -39,6 +39,8 @@ RADAR_INGESTION_SOURCE=mock docker compose up --build
 
 ![Comparação de duas versões do edital simulado de notebooks com mudanças na situação, na descrição e no valor](docs/imagens/historico-edital.png)
 
+Veja também as [capturas e os vídeos da Gestão de Editais](docs/operacao.md#guia-visual-da-gestão-de-editais), com exemplos do checklist, do salvamento automático e da Agenda no celular.
+
 ## Como funciona
 
 ```mermaid

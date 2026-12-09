@@ -212,6 +212,26 @@ node scripts/seed-participations.mjs
 
 O script cria dez editais simulados identificados por **(demonstração)**, com prazos vencidos e futuros, tarefas, sessões, mudanças a revisar e resultados parciais ou encerrados. Abra **Gestão de Editais** como `operator`. As fichas encerradas aparecem na coluna **Encerrado** e na **Lista**. Para preencher a carteira de leitor, rode com o argumento `reader`. Repetir o comando preserva as fichas e datas já registradas.
 
+### Guia visual da Gestão de Editais
+
+As capturas mostram o Radar com dados de demonstração. Os vídeos são curtos e sem áudio.
+
+**Kanban.** Abra um cartão pelo título do edital. O cartão mostra a próxima ação, o prazo e os avisos da ficha.
+
+![Kanban da Gestão de Editais com dez editais de demonstração distribuídos em cinco etapas](imagens/gestao-kanban.png)
+
+**Checklist e ficha ampliada.** Abra o cartão, use o ícone de expandir e marque uma tarefa. O rodapé confirma o salvamento automático. Ao fechar a ficha, o cartão já mostra a próxima ação. [Assistir ao vídeo do checklist e do salvamento automático (MP4)](videos/ficha-checklist.mp4).
+
+![Ficha ampliada com o checklist ao lado dos campos de participação e o rodapé indicando Tudo salvo](imagens/ficha-checklist-expandida.png)
+
+**Agenda.** Use as setas para navegar pelas semanas e selecione o título de uma tarefa ou sessão para abrir a ficha vinculada.
+
+![Agenda semanal com tarefas, sessões e prazos distribuídos pelos dias da semana](imagens/agenda-semanal.png)
+
+**No celular.** Abra uma tarefa pela Agenda. A ficha ocupa a tela inteira, e os atalhos no cabeçalho levam ao checklist e aos campos de participação. [Assistir ao vídeo da Agenda no celular (MP4)](videos/agenda-no-celular.mp4).
+
+![Ficha em tela cheia no celular, com título do edital, atalhos de seção e progresso do checklist](imagens/ficha-no-celular.png)
+
 ## API de participações
 
 Leitores e operadores usam a sessão e a proteção CSRF das demais rotas. O identificador nas rotas é o UUID do edital.
