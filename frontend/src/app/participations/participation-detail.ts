@@ -1,13 +1,15 @@
 import { DatePipe, KeyValuePipe } from '@angular/common';
-import { afterNextRender, Component, computed, DestroyRef, ElementRef, inject, Injector, signal, viewChild } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
+import { afterNextRender, Component, computed, DestroyRef, effect, ElementRef, inject, Injector, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { Title } from '@angular/platform-browser';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { catchError, map, of, switchMap } from 'rxjs';
+import { catchError, firstValueFrom, map, of, switchMap } from 'rxjs';
 import { ActionIcon } from '../shared/action-icon';
 import { errorMessage } from '../shared/radar-api';
 import { Details, eventTypes, FollowUp, Item, OfficialItem, outcomes, ParticipationApi, Stage, stages, Task, taskStatuses, Work } from './participation-api';
+import { draftIssue } from './participation-draft';
 import { actions, brasiliaOffset, dateInput, dateOutput, interrupted, needsReview, officialStatus } from './participation-work';
 
 const suggested: Record<Stage, string[]> = {
@@ -28,6 +30,7 @@ const sections = [
 
 @Component({
   imports: [ActionIcon, DatePipe, FormsModule, KeyValuePipe, RouterLink],
+  host: { '(window:beforeunload)': 'beforeUnload($event)' },
   templateUrl: './participation-detail.html',
   styleUrl: './participations.css',
 })
@@ -39,14 +42,16 @@ export class ParticipationDetail {
   private readonly pageTitle = inject(Title);
   private readonly drawer = viewChild.required<ElementRef<HTMLDialogElement>>('drawer');
   private readonly destroyRef = inject(DestroyRef);
+  private saveRequest: Promise<boolean> | null = null;
   protected readonly details = signal<Details | null>(null);
   protected readonly draft = signal<Work | null>(null);
   protected readonly loading = signal(true);
   protected readonly pending = signal(false);
+  protected readonly saving = signal(false);
+  protected readonly saveError = signal<{ message: string; conflict: boolean } | null>(null);
   protected readonly expanded = signal(false);
   protected readonly expandLabel = computed(() => this.expanded() ? 'Voltar ao painel lateral' : 'Expandir ficha');
   protected readonly editingTask = signal<string | null>(null);
-  protected readonly stagePending = signal<Stage | null>(null);
   protected readonly error = signal('');
   protected readonly message = signal('');
   protected readonly stages = stages;
@@ -68,6 +73,10 @@ export class ParticipationDetail {
     return entry && work ? actions({ ...entry, work }).at(0) : undefined;
   });
   protected readonly dirty = computed(() => this.draft() !== (this.details()?.entry.work ?? null));
+  protected readonly issue = computed(() => {
+    const work = this.draft();
+    return work && this.dirty() ? draftIssue(work) : null;
+  });
   protected readonly taskProgress = computed(() => {
     const tasks = this.draft()?.tasks ?? [];
     return {
@@ -83,6 +92,7 @@ export class ParticipationDetail {
     const search = this.catalogSearch().trim().toLowerCase();
     return {
       ...draft,
+      hasSubmittedItems: draft.items.some(item => item.submitted),
       sentInput: dateInput(draft.sentAt),
       sessionInput: dateInput(draft.sessionAt),
       tasks: draft.tasks.map(task => ({
@@ -99,11 +109,20 @@ export class ParticipationDetail {
 
   constructor() {
     afterNextRender(() => this.drawer().nativeElement.showModal());
+    effect(onCleanup => {
+      const draft = this.draft();
+      if (!draft || !this.dirty() || this.issue() || this.saving() || this.pending() || this.saveError()) return;
+      const timer = setTimeout(() => {
+        if (this.draft() === draft) void this.saveDraft();
+      }, 650);
+      onCleanup(() => clearTimeout(timer));
+    });
     this.route.paramMap.pipe(
       switchMap(params => {
         this.loading.set(true);
         this.error.set('');
         this.message.set('');
+        this.saveError.set(null);
         this.expanded.set(false);
         this.editingTask.set(null);
         this.catalogSearch.set('');
@@ -122,7 +141,6 @@ export class ParticipationDetail {
         const stage = this.stageOptions.find(([key]) => key === requested)?.[0];
         if (stage && stage !== result.details.entry.work.stage) {
           this.change({ stage });
-          this.stagePending.set(stage);
           afterNextRender(() => {
             const section = stage === 'CLOSED' && result.details?.entry.work.sentAt
               ? 'participation-items' : 'participation-fields';
@@ -140,6 +158,22 @@ export class ParticipationDetail {
     if (!this.pending()) void this.router.navigate(['/participations'], { replaceUrl: true });
   }
 
+  async canLeave(): Promise<boolean> {
+    if (this.pending()) return false;
+    if (this.saveRequest) await this.saveRequest;
+    while (this.dirty() && !this.issue() && !this.saveError()) {
+      if (!await this.saveDraft()) break;
+    }
+    return !this.dirty() || window.confirm('Há alterações por salvar. Sair e descartá-las?');
+  }
+
+  protected beforeUnload(event: BeforeUnloadEvent): void {
+    if (this.dirty()) {
+      event.preventDefault();
+      event.returnValue = '';
+    }
+  }
+
   protected focusSection(id: typeof sections[number][0]): void {
     const target = this.drawer().nativeElement.querySelector<HTMLElement>('#' + id);
     target?.focus({ preventScroll: true });
@@ -147,8 +181,9 @@ export class ParticipationDetail {
   }
 
   protected change(patch: Partial<Work>): void {
-    if (patch.stage && patch.stage !== this.stagePending()) this.stagePending.set(null);
     this.message.set('');
+    this.error.set('');
+    if (!this.saveError()?.conflict) this.saveError.set(null);
     this.draft.update(work => work ? { ...work, ...patch } : work);
   }
 
@@ -230,20 +265,55 @@ export class ParticipationDetail {
     if (work) this.change({ events: work.events.filter(event => event.id !== id) });
   }
 
-  protected save(): void {
-    const entry = this.details()?.entry;
-    const draft = this.draft();
-    if (entry && draft) this.submit(this.api.save(entry, draft), 'Ficha salva.');
+  protected retrySave(): void {
+    this.saveError.set(null);
+    void this.saveDraft();
   }
 
   protected review(): void {
     const entry = this.details()?.entry;
-    if (entry && !this.dirty()) this.submit(this.api.review(entry), 'Mudanças marcadas como revisadas.');
+    if (entry && !this.dirty() && !this.saveError()) {
+      this.submit(this.api.review(entry), 'Mudanças marcadas como revisadas.');
+    }
   }
 
-  protected reset(): void {
+  protected loadLatest(): void {
     const current = this.details();
-    if (current) this.submit(this.api.details(current.entry.tenderId), 'Ficha atualizada.');
+    if (current && (!this.dirty() || window.confirm('Descartar suas alterações e carregar a versão atual?'))) {
+      this.submit(this.api.details(current.entry.tenderId), 'Versão atual carregada.');
+    }
+  }
+
+  private saveDraft(): Promise<boolean> {
+    if (this.saveRequest) return this.saveRequest;
+    const entry = this.details()?.entry;
+    const draft = this.draft();
+    if (!entry || !draft || !this.dirty() || this.issue() || this.pending() || this.saveError()) {
+      return Promise.resolve(false);
+    }
+    this.saving.set(true);
+    this.saveRequest = firstValueFrom(this.api.save(entry, draft).pipe(takeUntilDestroyed(this.destroyRef)))
+      .then(details => {
+        this.apply(details, this.draft() === draft);
+        return true;
+      })
+      .catch(error => {
+        if (!this.destroyRef.destroyed && !this.recordConflict(error)) {
+          this.saveError.set({ message: errorMessage(error, 'Não foi possível salvar as alterações.'), conflict: false });
+        }
+        return false;
+      })
+      .finally(() => {
+        this.saveRequest = null;
+        this.saving.set(false);
+      });
+    return this.saveRequest;
+  }
+
+  private recordConflict(error: unknown): boolean {
+    if (!(error instanceof HttpErrorResponse) || error.status !== 409) return false;
+    this.saveError.set({ message: 'Há uma versão mais recente desta ficha. Carregue a versão atual para continuar.', conflict: true });
+    return true;
   }
 
   private submit(request: ReturnType<ParticipationApi['details']>, message: string): void {
@@ -251,18 +321,22 @@ export class ParticipationDetail {
     this.error.set('');
     this.message.set('');
     request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: details => { this.apply(details); this.message.set(message); this.pending.set(false); },
+      next: details => {
+        this.apply(details);
+        this.saveError.set(null);
+        this.message.set(message);
+        this.pending.set(false);
+      },
       error: error => {
-        this.error.set(errorMessage(error, 'Não foi possível atualizar a ficha.'));
+        if (!this.recordConflict(error)) this.error.set(errorMessage(error, 'Não foi possível atualizar a ficha.'));
         this.pending.set(false);
       },
     });
   }
 
-  private apply(details: Details): void {
-    this.stagePending.set(null);
+  private apply(details: Details, replaceDraft = true): void {
     this.details.set(details);
-    this.draft.set(details.entry.work);
+    if (replaceDraft) this.draft.set(details.entry.work);
     this.pageTitle.setTitle(`${details.entry.title} · Radar de Editais`);
   }
 }

@@ -57,21 +57,11 @@
       }
       @if (status?.review) {
         <p class="work-field">
-          <button type="button" class="secondary" (click)="review()" [disabled]="pending() || dirty()">Marcar mudanças como revisadas</button>
+          <button type="button" class="secondary" (click)="review()" [disabled]="pending() || dirty() || !!saveError()">Marcar mudanças como revisadas</button>
         </p>
       }
 
       @if (form(); as work) {
-        @if (stagePending(); as stage) {
-          <p class="feedback" role="status">
-            @if (stage === 'CLOSED') {
-              Preencha os resultados dos itens enviados ou informe o motivo do encerramento.
-            } @else {
-              Informe quando a proposta foi enviada e marque os itens incluídos no envio.
-            }
-            Salve a ficha para mover o edital.
-          </p>
-        }
         <fieldset class="work-editor" [disabled]="pending()">
           <legend class="work-sr-only">Editar participação</legend>
           <section id="participation-checklist" tabindex="-1" class="panel detail-panel">
@@ -182,7 +172,7 @@
                 </label>
               }
             </div>
-            @if (work.stage === 'SUBMITTED' || work.stage === 'FOLLOWING' || work.stage === 'CLOSED' || work.sentAt) {
+            @if (work.stage === 'SUBMITTED' || work.stage === 'FOLLOWING' || work.stage === 'CLOSED' || work.sentAt || work.hasSubmittedItems) {
               <div class="work-group work-grid">
                 <h3 class="work-wide">Envio da proposta</h3>
                 <label class="field">Data e hora do envio (Brasília)
@@ -331,14 +321,23 @@
   </div>
 
   @if (form()) {
-    <div class="work-footer drawer-footer">
+    <div class="drawer-footer">
       @if (message()) { <p class="feedback success" role="status">{{ message() }}</p> }
       @if (error()) { <p class="feedback error" role="alert">{{ error() }}</p> }
-      @if (dirty() && !error()) { <span>Alterações por salvar</span> }
-      <div class="work-actions">
-        <button type="button" class="secondary" [disabled]="pending()" (click)="reset()">{{ dirty() ? 'Descartar alterações' : 'Atualizar ficha' }}</button>
-        <button type="button" class="primary" [disabled]="pending() || !dirty()" (click)="save()">Salvar ficha</button>
-      </div>
+      @if (saveError(); as failure) {
+        <p class="feedback error" role="alert">{{ failure.message }}</p>
+        @if (failure.conflict) {
+          <button type="button" class="secondary" [disabled]="pending()" (click)="loadLatest()">Carregar versão atual</button>
+        } @else {
+          <button type="button" class="secondary" [disabled]="!!issue()" (click)="retrySave()">Tentar novamente</button>
+        }
+      }
+      @if (issue(); as missing) {
+        <p class="drawer-save-status" role="status">{{ missing.message }}</p>
+        <button type="button" class="secondary" (click)="focusSection(missing.section)">Ir para a seção</button>
+      } @else if (!saveError() && !message() && !error()) {
+        <p class="drawer-save-status" role="status">{{ saving() ? 'Salvando…' : dirty() ? 'Alterações por salvar' : 'Tudo salvo' }}</p>
+      }
     </div>
   }
 </dialog>

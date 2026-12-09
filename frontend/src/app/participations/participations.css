@@ -1,4 +1,4 @@
-.work-toolbar, .work-actions, .work-footer {
+.work-toolbar, .work-actions, .drawer-footer {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -30,9 +30,6 @@
 .work-end { align-self: end; justify-self: start; }
 .work-catalog { max-height: 22rem; overflow-y: auto; }
 .work-catalog span { overflow-wrap: anywhere; }
-.work-footer { position: sticky; bottom: 0; justify-content: space-between; padding: 10px 14px; }
-.work-footer .work-actions { margin-left: auto; }
-.work-footer .feedback { margin: 0; }
 
 textarea {
   width: 100%;
@@ -46,7 +43,6 @@ textarea {
 
 @media (max-width: 680px) {
   .record-list li { align-items: flex-start; flex-direction: column; }
-  .work-footer { position: static; }
 }
 
 :host(.kanban-layout) {
@@ -317,12 +313,14 @@ details[open] > .entry-summary::before { transform: rotate(45deg); }
 .drawer-reference > .detail-panel { padding: clamp(12px, 2.5vw, 22px); }
 .drawer-reference summary { font-weight: 700; cursor: pointer; }
 .drawer-footer {
-  position: static;
   flex-shrink: 0;
+  justify-content: space-between;
   border-top: 1px solid var(--border);
   background: var(--panel);
-  padding-bottom: max(10px, env(safe-area-inset-bottom));
+  padding: 10px 14px max(10px, env(safe-area-inset-bottom));
 }
+.drawer-footer .feedback { margin: 0; }
+.drawer-save-status { color: var(--muted); font-size: .875rem; }
 
 @container (min-width: 60rem) {
   .drawer-expanded .work-editor { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
