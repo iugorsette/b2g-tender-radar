@@ -1,0 +1,114 @@
+<header class="portfolio-header">
+  <h1>Gestão de Editais</h1>
+  <div class="portfolio-controls">
+    @if (!loading() && importable().length) {
+      <button type="button" class="secondary" [disabled]="importing()" (click)="importLegacy()">
+        {{ importing() ? 'Importando…' : 'Importar salvos deste navegador' }}
+      </button>
+    }
+    <a routerLink="/tenders" class="action-link secondary">Buscar editais</a>
+    <div class="portfolio-views" role="group" aria-label="Visualização dos editais">
+      <button type="button" [attr.aria-pressed]="view() === 'kanban'" (click)="selectView('kanban')">Kanban</button>
+      <button type="button" [attr.aria-pressed]="view() === 'list'" (click)="selectView('list')">Lista</button>
+    </div>
+  </div>
+</header>
+
+@if (message()) { <p class="feedback success portfolio-feedback" role="status">{{ message() }}</p> }
+@if (error()) { <p class="feedback error portfolio-feedback" role="alert">{{ error() }}</p> }
+@if (loading()) { <p class="empty" role="status">Carregando carteira…</p> }
+@else if (!rows().length && !error()) {
+  <p class="panel empty">Acompanhe um edital para começar sua carteira.</p>
+}
+@else if (rows().length && view() === 'kanban') {
+  <div #boardViewport class="kanban-scroll" tabindex="0" role="region" aria-label="Kanban de editais">
+    <div class="kanban-board">
+      @for (column of columns(); track column.stage) {
+        <section class="kanban-column" [attr.data-stage]="column.stage"
+          [class.kanban-target]="dropStage() === column.stage"
+          [attr.aria-labelledby]="'stage-' + column.stage"
+          (dragover)="dragOver($event, column.stage)" (drop)="drop($event, column.stage)">
+          <header class="stage-heading">
+            <h2 [id]="'stage-' + column.stage">{{ stages[column.stage] }}</h2>
+            <span class="tabular kanban-count">{{ column.cards.length }}</span>
+          </header>
+          <div class="kanban-cards">
+            @for (row of column.cards; track row.entry.tenderId) {
+              <article class="kanban-card" [class.kanban-dragging]="dragging() === row.entry.tenderId"
+                [attr.draggable]="moving() ? 'false' : 'true'" [attr.aria-busy]="moving() === row.entry.tenderId"
+                (dragstart)="startDrag($event, row.entry)" (dragend)="endDrag()">
+                <div class="kanban-summary">
+                  <a class="row-title" draggable="false" aria-haspopup="dialog" [routerLink]="[row.entry.tenderId]">{{ row.entry.title }}</a>
+                  <p class="kanban-source">{{ row.entry.publisher ? row.entry.publisher + ' · ' : '' }}{{ row.entry.uf }}</p>
+                </div>
+                @if (row.next || row.result || row.interrupted || row.review) {
+                  <div class="kanban-next">
+                    @if (row.next; as next) {
+                      <strong>{{ next.label }}</strong>
+                    } @else if (row.result) {
+                      <strong>{{ row.result }}</strong>
+                    }
+                    @if (row.next?.at || row.interrupted || row.review) {
+                      <div class="portfolio-signals">
+                        @if (row.interrupted) { <span class="status SUSPENDED">{{ row.status }}</span> }
+                        @if (row.review) { <span class="status AMENDED">Revisar mudanças</span> }
+                        @if (row.overdue) { <span class="status SUSPENDED">Vencido</span> }
+                        @if (row.next?.at; as at) {
+                          <time class="tabular" [attr.datetime]="at">{{ at | date:'dd/MM HH:mm':zone }}</time>
+                        }
+                      </div>
+                    }
+                  </div>
+                }
+              </article>
+            } @empty {
+              <p class="kanban-empty">Sem editais</p>
+            }
+          </div>
+        </section>
+      }
+    </div>
+  </div>
+}
+@else if (rows().length) {
+  <div class="portfolio-list" aria-label="Lista de trabalho">
+    @for (group of groups(); track group.stage) {
+      <section class="panel portfolio-group" [attr.data-stage]="group.stage" [attr.aria-labelledby]="'group-' + group.stage">
+        <header class="stage-heading">
+          <h2 [id]="'group-' + group.stage">{{ stages[group.stage] }}</h2>
+          <span class="tabular kanban-count">{{ group.cards.length }}</span>
+        </header>
+        <table>
+          <thead><tr><th scope="col">Edital</th><th scope="col">Próxima ação</th><th scope="col">Prazo</th></tr></thead>
+          <tbody>
+            @for (row of group.cards; track row.entry.tenderId) {
+              <tr>
+                <td>
+                  <a class="row-title" aria-haspopup="dialog" [routerLink]="[row.entry.tenderId]">{{ row.entry.title }}</a>
+                  <p class="kanban-source">{{ row.entry.publisher ? row.entry.publisher + ' · ' : '' }}{{ row.entry.uf }}</p>
+                </td>
+                <td>
+                  {{ row.next?.label ?? row.result ?? '—' }}
+                  @if (row.interrupted || row.review) {
+                    <div class="portfolio-signals">
+                      @if (row.interrupted) { <span class="status SUSPENDED">{{ row.status }}</span> }
+                      @if (row.review) { <span class="status AMENDED">Revisar mudanças</span> }
+                    </div>
+                  }
+                </td>
+                <td>
+                  @if (row.next?.at; as at) {
+                    <time class="tabular" [attr.datetime]="at">{{ at | date:'dd/MM HH:mm':zone }}</time>
+                    @if (row.overdue) { <span class="status SUSPENDED">Vencido</span> }
+                  } @else { — }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </section>
+    }
+  </div>
+}
+
+<router-outlet (activate)="rememberScroll()" (deactivate)="closeDetails()" />

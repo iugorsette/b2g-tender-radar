@@ -14,7 +14,14 @@ const routes: Routes = [
   { path: 'login', title: 'Entrar' + titleSuffix, canActivate: [requireGuest], loadComponent: () => import('./app/login/login').then(m => m.Login) },
   { path: 'tenders', title: 'Editais' + titleSuffix, loadComponent: () => import('./app/tenders/tender-list').then(m => m.TenderList) },
   { path: 'tenders/:id', title: 'Detalhes do edital' + titleSuffix, loadComponent: () => import('./app/tenders/tender-detail').then(m => m.TenderDetail) },
-  { path: 'saved-tenders', title: 'Meus editais' + titleSuffix, canActivate: [requireAuthenticated], loadComponent: () => import('./app/tenders/saved-tender-list').then(m => m.SavedTenderList) },
+  { path: 'saved-tenders', pathMatch: 'full', redirectTo: 'participations' },
+  {
+    path: 'participations', title: 'Gestão de Editais' + titleSuffix, canActivate: [requireAuthenticated],
+    loadComponent: () => import('./app/participations/participation-list').then(m => m.ParticipationList),
+    children: [
+      { path: ':id', title: 'Ficha de participação' + titleSuffix, loadComponent: () => import('./app/participations/participation-detail').then(m => m.ParticipationDetail) },
+    ],
+  },
   { path: 'profiles', title: 'Monitoramento' + titleSuffix, canActivate: [requireOperator], loadComponent: () => import('./app/profiles/profiles').then(m => m.Profiles) },
   { path: '', pathMatch: 'full', redirectTo: 'tenders' },
   { path: '**', redirectTo: 'tenders' },

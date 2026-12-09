@@ -26,12 +26,12 @@ const sidebarStorageKey = 'radar.sidebarCollapsed';
             </svg>
             <span class="sidebar-link-label">Editais</span>
           </a>
-          <a routerLink="/saved-tenders" routerLinkActive="selected" ariaCurrentWhenActive="page" aria-label="Meus editais" title="Meus editais">
+          <a routerLink="/participations" routerLinkActive="selected" ariaCurrentWhenActive="page" aria-label="Gestão de Editais" title="Gestão de Editais">
             <svg class="sidebar-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor"
               stroke-width="1.7" stroke-linejoin="round">
               <path d="M6 4h12v17l-6-4-6 4V4Z"/>
             </svg>
-            <span class="sidebar-link-label">Meus editais</span>
+            <span class="sidebar-link-label">Gestão de Editais</span>
           </a>
           @if (session.operator()) {
             <a routerLink="/profiles" routerLinkActive="selected" ariaCurrentWhenActive="page" aria-label="Monitoramento" title="Monitoramento">

@@ -1,0 +1,254 @@
+.work-toolbar, .work-actions, .work-footer {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.work-toolbar { justify-content: space-between; margin-bottom: 14px; }
+.record-list li { display: flex; justify-content: space-between; gap: 12px; }
+.work-actions .status { white-space: normal; }
+
+.work-editor { min-width: 0; border: 0; padding: 0; margin: 0; }
+.work-sr-only {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+}
+.work-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+  gap: 12px;
+  align-items: start;
+}
+.work-grid label, .work-field, .work-add label { display: grid; gap: 5px; }
+.work-grid .checkbox { display: flex; align-items: center; min-height: 42px; align-self: end; }
+.work-field, .metadata.work-grid { margin-top: 12px; }
+.work-field h3 { font-size: 1rem; }
+.work-add { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: end; margin-bottom: 12px; }
+.work-line { border-top: 1px solid var(--border); margin-top: 12px; padding-top: 12px; }
+.work-end { align-self: end; justify-self: start; }
+.work-catalog { max-height: 22rem; overflow-y: auto; }
+.work-catalog span { overflow-wrap: anywhere; }
+.work-footer { position: sticky; bottom: 0; justify-content: space-between; padding: 10px 14px; }
+.work-footer .work-actions { margin-left: auto; }
+.work-footer .feedback { margin: 0; }
+
+textarea {
+  width: 100%;
+  font: inherit;
+  color: var(--ink);
+  border: 1px solid var(--field-border);
+  border-radius: 7px;
+  padding: 8px 10px;
+  resize: vertical;
+}
+
+@media (max-width: 680px) {
+  .record-list li { align-items: flex-start; flex-direction: column; }
+  .work-footer { position: static; }
+}
+
+:host(.kanban-layout) {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+}
+
+.portfolio-header, .portfolio-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+.portfolio-header {
+  justify-content: space-between;
+  margin-bottom: 14px;
+}
+.portfolio-header h1 { font-size: clamp(1.65rem, 3vw, 2.35rem); }
+.portfolio-views {
+  display: flex;
+  padding: 3px;
+  gap: 3px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--panel);
+}
+.portfolio-views button { min-height: 34px; padding-block: 4px; background: transparent; color: var(--muted); }
+.portfolio-views button[aria-pressed="true"] { background: var(--navy); color: white; }
+.portfolio-feedback { margin: 0 0 10px; overflow-wrap: anywhere; }
+
+.kanban-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+.kanban-board {
+  height: 100%;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(176px, 1fr));
+  grid-template-rows: minmax(0, 1fr);
+  gap: 12px;
+}
+.kanban-column, .portfolio-group {
+  --stage-accent: var(--neutral-text);
+  --stage-surface: var(--neutral-surface);
+}
+[data-stage="PREPARING"] { --stage-accent: var(--warning-text); --stage-surface: var(--warning-surface); }
+[data-stage="SUBMITTED"] { --stage-accent: var(--info-text); --stage-surface: var(--info-surface); }
+[data-stage="FOLLOWING"] { --stage-accent: var(--teal-dark); --stage-surface: var(--positive-surface); }
+[data-stage="CLOSED"] { --stage-accent: var(--muted); --stage-surface: var(--surface-muted); }
+.kanban-column {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--panel-radius);
+  background: var(--surface-muted);
+}
+.stage-heading {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 52px;
+  padding: 9px 11px;
+  background: var(--stage-surface);
+  color: var(--stage-accent);
+}
+.stage-heading h2 { font-size: .92rem; line-height: 1.22; }
+.kanban-count {
+  padding: 2px 7px;
+  border-radius: 20px;
+  background: var(--panel);
+  font-size: .8rem;
+  font-weight: 650;
+}
+.kanban-target { border-color: var(--teal); outline: 2px solid var(--teal); outline-offset: -2px; }
+.kanban-target > .stage-heading { background: var(--positive-surface); color: var(--positive-text); }
+.kanban-cards {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  padding: 8px;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  overflow-anchor: none;
+}
+.kanban-card {
+  flex-shrink: 0;
+  min-width: 0;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  box-shadow: 0 2px 3px #14283c08;
+  overflow-wrap: anywhere;
+}
+.kanban-card[draggable="true"] { cursor: grab; }
+.kanban-card.kanban-dragging { opacity: .5; }
+.kanban-summary, .kanban-next { padding: 9px 10px; }
+.kanban-summary .row-title {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-size: .91rem;
+  line-height: 1.27;
+}
+.kanban-source, .kanban-empty { font-size: .8rem; color: var(--muted); }
+.kanban-source { margin-top: 4px; }
+.kanban-next { background: #f7f9fc; border-top: 1px solid var(--border); border-radius: 0 0 8px 8px; font-size: .8rem; }
+.portfolio-signals { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; }
+.kanban-next strong + .portfolio-signals, .portfolio-list td > .portfolio-signals { margin-top: 5px; }
+.portfolio-signals .status, .portfolio-list .status { font-size: .72rem; white-space: normal; }
+.portfolio-signals time { color: var(--muted); }
+
+.portfolio-list { display: grid; gap: 14px; }
+.portfolio-group { overflow: hidden; }
+.portfolio-group .stage-heading { justify-content: flex-start; padding-inline: 14px; }
+.portfolio-group th, .portfolio-group td { padding: 9px 14px; }
+.portfolio-group th:first-child { width: 46%; }
+.portfolio-group th:last-child { width: 18%; }
+.portfolio-group td { vertical-align: top; overflow-wrap: anywhere; }
+.portfolio-group td > time { display: block; }
+
+.participation-drawer {
+  position: fixed;
+  inset: 0 0 0 auto;
+  width: min(100%, 43rem);
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-inline-start: 1px solid var(--border);
+  background: #f4f7fa;
+  color: var(--ink);
+  box-shadow: -12px 0 44px #14283c29;
+}
+.participation-drawer[open] { display: flex; flex-direction: column; }
+.participation-drawer::backdrop { background: #101e3045; }
+.drawer-top {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px clamp(12px, 3vw, 24px);
+  border-bottom: 1px solid var(--border);
+  background: var(--panel);
+  font-size: .9rem;
+  font-weight: 700;
+}
+.drawer-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 18px clamp(12px, 3vw, 24px);
+}
+.drawer-heading { display: grid; gap: 12px; margin-bottom: 14px; }
+.drawer-heading h1 { font-size: clamp(1.4rem, 3vw, 1.85rem); overflow-wrap: anywhere; }
+.drawer-heading .overline { color: var(--muted); margin-bottom: 4px; font-size: .85rem; }
+.drawer-stage { margin-top: 8px; }
+.drawer-next {
+  display: grid;
+  gap: 4px;
+  margin-bottom: 14px;
+  border-inline-start: 3px solid var(--teal);
+  background: var(--positive-surface);
+  padding: 10px 12px;
+  border-radius: 6px;
+}
+.drawer-next h2, .drawer-next time { font-size: .85rem; }
+.drawer-next time { color: var(--muted); }
+.drawer-body .work-editor { margin-top: 14px; }
+.drawer-official summary { font-weight: 700; cursor: pointer; }
+.drawer-official > .work-actions { margin-top: 8px; }
+.drawer-footer {
+  position: static;
+  flex-shrink: 0;
+  border-top: 1px solid var(--border);
+  background: var(--panel);
+  padding-bottom: max(10px, env(safe-area-inset-bottom));
+}
+
+@media (max-width: 680px) {
+  .kanban-board { grid-template-columns: repeat(5, minmax(210px, 70vw)); }
+  .portfolio-header, .portfolio-controls { gap: 8px; }
+  .portfolio-group th, .portfolio-group td { padding-inline: 8px; font-size: .84rem; }
+  .portfolio-group th:last-child { width: 22%; }
+  .participation-drawer { width: 100%; border-inline-start: 0; }
+}

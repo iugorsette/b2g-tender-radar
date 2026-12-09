@@ -25,7 +25,7 @@ const fields: { key: keyof Snapshot; label: string }[] = [
 export class TenderDetail {
   private readonly api = inject(RadarApi);
   private readonly route = inject(ActivatedRoute);
-  protected readonly fromSaved = toSignal(this.route.queryParamMap.pipe(map(params => params.get('from') === 'saved')));
+  protected readonly fromParticipation = toSignal(this.route.queryParamMap.pipe(map(params => ['saved', 'participations'].includes(params.get('from') ?? ''))));
   readonly data = signal<Detail | null>(null);
   readonly loading = signal(true);
   readonly error = signal('');

@@ -1,5 +1,5 @@
-@if (fromSaved()) {
-  <a class="back-link" routerLink="/saved-tenders">Voltar para Meus editais</a>
+@if (fromParticipation()) {
+  <a class="back-link" [routerLink]="data() ? ['/participations', data()?.tender?.id] : ['/participations']">Voltar para a ficha</a>
 } @else {
   <a class="back-link" routerLink="/tenders" queryParamsHandling="preserve">Voltar aos editais</a>
 }

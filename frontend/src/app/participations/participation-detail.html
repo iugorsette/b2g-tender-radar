@@ -1,0 +1,245 @@
+<dialog #drawer class="participation-drawer" aria-label="Ficha de participação" (cancel)="close($event)">
+  <div class="drawer-top">
+    <span>Ficha de participação</span>
+    <button type="button" class="secondary" autofocus [disabled]="pending()" (click)="close()">Fechar</button>
+  </div>
+  <div class="drawer-body">
+    @if (loading()) { <p class="empty" role="status">Carregando ficha…</p> }
+    @if (error()) { <p class="feedback error" role="alert">{{ error() }}</p> }
+
+    @if (details(); as data) {
+      @let entry = data.entry;
+      @let status = official();
+      <header class="drawer-heading">
+        <div>
+          <p class="overline">{{ entry.publisher ? entry.publisher + ' · ' : '' }}{{ entry.uf }}</p>
+          <h1>{{ entry.title }}</h1>
+          <div class="portfolio-signals drawer-stage">
+            <span class="status PUBLISHED">{{ stages[entry.work.stage] }}</span>
+            @if (status?.interrupted) { <span class="status SUSPENDED">{{ status?.label }}</span> }
+            @if (status?.review) { <span class="status AMENDED">Mudanças a revisar</span> }
+          </div>
+        </div>
+        <div class="work-actions">
+          <a class="action-link secondary" [routerLink]="['/tenders', entry.tenderId]" [queryParams]="{ from: 'participations' }">Edital e revisões</a>
+          @if (entry.sourceUrl && entry.source === 'PNCP') {
+            <a class="action-link secondary" [href]="entry.sourceUrl" target="_blank" rel="noopener noreferrer">Abrir PNCP</a>
+          }
+          @if (entry.official?.portalUrl; as portal) {
+            <a class="action-link secondary" [href]="portal" target="_blank" rel="noopener noreferrer">Portal de origem</a>
+          }
+        </div>
+      </header>
+
+      @if (nextAction(); as next) {
+        <section class="drawer-next" aria-label="Próxima ação">
+          <h2>Próxima ação</h2>
+          <strong>{{ next.label }}</strong>
+          @if (next.at; as at) {
+            <time class="tabular" [attr.datetime]="at">{{ at | date:'dd/MM/yyyy HH:mm':zone }}</time>
+          }
+        </section>
+      }
+      @if (status?.review) {
+        <p class="work-field">
+          <button type="button" class="secondary" (click)="review()" [disabled]="pending() || dirty()">Marcar mudanças como revisadas</button>
+        </p>
+      }
+
+      @if (form(); as work) {
+        @if (stagePending(); as stage) {
+          <p class="feedback" role="status">
+            @if (stage === 'CLOSED') {
+              Preencha os resultados dos itens enviados ou informe o motivo do encerramento.
+            } @else {
+              Informe quando a proposta foi enviada e marque os itens incluídos no envio.
+            }
+            Salve a ficha para mover o edital.
+          </p>
+        }
+        <fieldset class="work-editor" [disabled]="pending()">
+          <legend class="work-sr-only">Editar participação</legend>
+          <section class="panel detail-panel">
+            <h2>Checklist</h2>
+            <div class="work-add">
+              <label>Nova tarefa <input #newTask maxlength="240" placeholder="Ex.: Pedir cotação do lote 2"></label>
+              <button type="button" class="secondary" (click)="addTask(newTask.value); newTask.value = ''">Adicionar tarefa</button>
+            </div>
+            @if (work.suggestions.length) {
+              <div class="work-field">
+                <h3>Sugestões para esta etapa</h3>
+                <div class="work-actions">
+                  @for (suggestion of work.suggestions; track suggestion) {
+                    <button type="button" class="secondary" (click)="addTask(suggestion)">+ {{ suggestion }}</button>
+                  }
+                </div>
+              </div>
+            }
+            @for (task of work.tasks; track task.id) {
+              <div class="work-line work-grid">
+                <label>Tarefa <input maxlength="240" [ngModel]="task.title" (ngModelChange)="changeTask(task.id, { title: $event })"></label>
+                <label>Situação
+                  <select [ngModel]="task.status" (ngModelChange)="changeTask(task.id, { status: $event })">
+                    @for (option of taskStatuses | keyvalue; track option.key) { <option [value]="option.key">{{ option.value }}</option> }
+                  </select>
+                </label>
+                <label>Prazo (Brasília) <input type="datetime-local" [ngModel]="task.dueInput" (ngModelChange)="taskDue(task.id, $event)"></label>
+                <label>Vincular a
+                  <select [ngModel]="task.itemId" (ngModelChange)="changeTask(task.id, { itemId: $event })">
+                    <option [ngValue]="null">Edital inteiro</option>
+                    @for (item of work.items; track item.id) { <option [ngValue]="item.id">{{ item.label }}</option> }
+                  </select>
+                </label>
+                <label>Nota <textarea maxlength="4000" rows="2" [ngModel]="task.note" (ngModelChange)="changeTask(task.id, { note: $event })"></textarea></label>
+                <label>Link <input type="url" maxlength="2048" [ngModel]="task.link" (ngModelChange)="changeTask(task.id, { link: $event })"></label>
+              </div>
+            }
+          </section>
+
+          <section id="participation-fields" tabindex="-1" class="panel detail-panel">
+            <h2>Participação</h2>
+            <div class="work-grid">
+              <label>Etapa
+                <select [ngModel]="work.stage" (ngModelChange)="change({ stage: $event })">
+                  @for (stage of stageOptions; track stage[0]) { <option [value]="stage[0]">{{ stage[1] }}</option> }
+                </select>
+              </label>
+              <label>Decisão de participar
+                <select [ngModel]="work.decision ?? null" (ngModelChange)="change({ decision: $event })">
+                  <option [ngValue]="null">A decidir</option>
+                  <option value="PARTICIPATE">Participar</option>
+                  <option value="SKIP">Não participar</option>
+                </select>
+              </label>
+              <label>Motivo da decisão
+                <textarea maxlength="4000" rows="2" [ngModel]="work.decisionReason" (ngModelChange)="change({ decisionReason: $event })"></textarea>
+              </label>
+              @if (work.stage === 'CLOSED' && !work.sentAt) {
+                <label>Motivo do encerramento
+                  <textarea maxlength="4000" rows="2" [ngModel]="work.closeReason" (ngModelChange)="change({ closeReason: $event })"></textarea>
+                </label>
+              }
+              @if (work.stage === 'SUBMITTED' || work.stage === 'FOLLOWING' || work.stage === 'CLOSED' || work.sentAt) {
+                <label>Envio da proposta (Brasília)
+                  <input type="datetime-local" [ngModel]="work.sentInput" (ngModelChange)="date('sentAt', $event)">
+                </label>
+                <label>Protocolo
+                  <input maxlength="240" [ngModel]="work.protocol" (ngModelChange)="change({ protocol: $event })">
+                </label>
+              }
+              <label>Sessão (Brasília)
+                <input type="datetime-local" [ngModel]="work.sessionInput" (ngModelChange)="date('sessionAt', $event)">
+              </label>
+              @if (work.sessionAt) {
+                <label class="checkbox"><input type="checkbox" [ngModel]="work.sessionDone" (ngModelChange)="change({ sessionDone: $event })"> Sessão acompanhada</label>
+              }
+            </div>
+            <label class="work-field">Anotações
+              <textarea maxlength="12000" rows="3" [ngModel]="work.notes" (ngModelChange)="change({ notes: $event })"></textarea>
+            </label>
+          </section>
+
+          <section id="participation-items" tabindex="-1" class="panel detail-panel">
+            <h2>Itens e lotes</h2>
+            <div class="work-add">
+              <label>Novo item ou lote <input #newItem maxlength="300" placeholder="Ex.: Lote 2 — material de limpeza"></label>
+              <button type="button" class="secondary" (click)="addItem(newItem.value); newItem.value = ''">Adicionar</button>
+            </div>
+            @if (entry.official?.items?.length) {
+              <details class="work-field">
+                <summary>Selecionar itens do PNCP</summary>
+                <label class="work-field">Pesquisar itens <input [ngModel]="catalogSearch()" (ngModelChange)="catalogSearch.set($event)"></label>
+                <ul class="record-list work-catalog">
+                  @for (item of work.catalog; track item.number) {
+                    <li><span>{{ item.number }} · {{ item.description }}</span>
+                      <button type="button" class="secondary" (click)="addItem('Item ' + item.number + ' — ' + item.description, item)"
+                        [attr.aria-label]="'Adicionar item ' + item.number">Adicionar</button>
+                    </li>
+                  } @empty { <li>Nenhum item disponível para esta busca.</li> }
+                </ul>
+              </details>
+            }
+            @for (item of work.items; track item.id) {
+              <div class="work-line work-grid">
+                <label>Item ou lote <input maxlength="300" [ngModel]="item.label" (ngModelChange)="changeItem(item.id, { label: $event })"></label>
+                <label class="checkbox"><input type="checkbox" [ngModel]="item.submitted"
+                  (ngModelChange)="changeItem(item.id, { submitted: $event, outcome: $event ? item.outcome : null })"> Incluído no envio</label>
+                @if (item.submitted) {
+                  <label>Desfecho
+                    <select [ngModel]="item.outcome" (ngModelChange)="changeItem(item.id, { outcome: $event })">
+                      <option [ngValue]="null">Aguardando</option>
+                      @for (outcome of outcomes | keyvalue; track outcome.key) { <option [ngValue]="outcome.key">{{ outcome.value }}</option> }
+                    </select>
+                  </label>
+                } @else {
+                  <button type="button" class="secondary work-end" (click)="removeItem(item.id)">Remover item</button>
+                }
+              </div>
+            } @empty { <p>Nenhum item ou lote selecionado.</p> }
+          </section>
+
+          <section class="panel detail-panel">
+            <div class="work-toolbar">
+              <h2>Registros da disputa</h2>
+              <button type="button" class="secondary" (click)="addEvent()">Adicionar registro</button>
+            </div>
+            @for (event of work.events; track event.id) {
+              <div class="work-line work-grid">
+                <label>Tipo
+                  <select [ngModel]="event.type" (ngModelChange)="changeEvent(event.id, { type: $event })">
+                    @for (type of eventTypes | keyvalue; track type.key) { <option [value]="type.key">{{ type.value }}</option> }
+                  </select>
+                </label>
+                <label>Título <input maxlength="240" [ngModel]="event.title" (ngModelChange)="changeEvent(event.id, { title: $event })"></label>
+                <label>Prazo (Brasília) <input type="datetime-local" [ngModel]="event.dueInput" (ngModelChange)="eventDue(event.id, $event)"></label>
+                <label>Nota <textarea maxlength="4000" rows="2" [ngModel]="event.note" (ngModelChange)="changeEvent(event.id, { note: $event })"></textarea></label>
+                <label>Link <input type="url" maxlength="2048" [ngModel]="event.link" (ngModelChange)="changeEvent(event.id, { link: $event })"></label>
+                <label class="checkbox"><input type="checkbox" [ngModel]="event.resolved" (ngModelChange)="changeEvent(event.id, { resolved: $event })"> Resolvido</label>
+                <button type="button" class="secondary work-end" (click)="removeEvent(event.id)">Remover registro</button>
+              </div>
+            } @empty { <p>Nenhum registro de sessão, convocação ou recurso.</p> }
+          </section>
+        </fieldset>
+
+        <details class="panel detail-panel drawer-official">
+          <summary>{{ entry.source === 'PNCP' ? 'Dados do PNCP' : 'Dados do edital simulado' }}</summary>
+          <div class="work-actions">
+            <span [class]="status?.interrupted ? 'status SUSPENDED' : 'status'">{{ status?.label }}</span>
+          </div>
+          @if (entry.source === 'PNCP') {
+            <dl class="metadata work-grid">
+              <div><dt>Abertura de propostas</dt><dd>{{ (entry.official?.opensAt | date:'dd/MM/yyyy HH:mm':zone) ?? 'Não informada' }}</dd></div>
+              <div><dt>Encerramento de propostas</dt><dd>{{ (entry.official?.closesAt | date:'dd/MM/yyyy HH:mm':zone) ?? 'Prazo não informado' }}</dd></div>
+              <div><dt>Última consulta ao PNCP</dt><dd>{{ (entry.checkedAt | date:'dd/MM/yyyy HH:mm':zone) ?? 'Aguardando consulta' }}</dd></div>
+            </dl>
+            @if (entry.failed) { <p role="status">A última consulta ao PNCP ficou incompleta. Os dados disponíveis foram mantidos e a consulta será repetida.</p> }
+            @if (status?.interrupted) { <p>O prazo oficial está pausado na lista de trabalho.</p> }
+          }
+        </details>
+
+        <section class="panel detail-panel">
+          <details>
+            <summary>Histórico da ficha</summary>
+            <ul class="record-list">
+              @for (event of data.history; track event.version) {
+                <li><span>{{ event.message }}</span><time>{{ event.at | date:'dd/MM/yyyy HH:mm':zone }}</time></li>
+              }
+            </ul>
+          </details>
+        </section>
+      }
+    }
+  </div>
+
+  @if (form()) {
+    <div class="work-footer drawer-footer">
+      @if (message()) { <p class="feedback success" role="status">{{ message() }}</p> }
+      @if (error()) { <p class="feedback error" role="alert">{{ error() }}</p> }
+      @if (dirty() && !error()) { <span>Alterações por salvar</span> }
+      <div class="work-actions">
+        <button type="button" class="secondary" [disabled]="pending()" (click)="reset()">{{ dirty() ? 'Descartar alterações' : 'Atualizar ficha' }}</button>
+        <button type="button" class="primary" [disabled]="pending() || !dirty()" (click)="save()">Salvar ficha</button>
+      </div>
+    </div>
+  }
+</dialog>

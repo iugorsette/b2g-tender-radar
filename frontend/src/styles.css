@@ -95,7 +95,6 @@ app-login { display: block; width: min(100%, 25rem); }
 .tender-save-button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
 .tender-save-button svg { width: 20px; height: 20px; }
 .tender-save-button.icon-only { width: 44px; min-height: 44px; padding: 0; border-color: transparent; background: transparent; }
-.tender-save-button[aria-pressed="true"] { color: var(--teal-dark); background: var(--positive-surface); }
 .tender-save-button:hover:not(:disabled) { border-color: var(--teal); }
 .tender-save-error { width: 12rem; max-width: 100%; margin: 6px 0 0; overflow-wrap: anywhere; }
 .tender-save-cell { padding: 7px 12px 7px 0; text-align: end; }
@@ -217,9 +216,6 @@ td small { display: block; margin-top: 4px; color: var(--muted); }
 .monitor-switch { display: none; }
 .record-list li { padding: 16px 20px; border-top: 1px solid var(--border); overflow-wrap: anywhere; }
 .record-list li p { color: var(--muted); font-size: .925rem; margin-top: 6px; }
-.saved-tender-list li { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.saved-tender-list li:first-child { border-top: 0; }
-.saved-tender-list li > div { min-width: 0; }
 .empty > .action-link { margin-top: 12px; }
 .record-title { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; margin-bottom: 6px; }
 .record-title time { margin-left: auto; }
@@ -330,4 +326,29 @@ td small { display: block; margin-top: 4px; color: var(--muted); }
   .collection-with-scenario { flex: 1 0 100%; }
   .collection-with-scenario .field { flex: 1 1 0; }
   .sidebar { padding-inline: 14px; }
+}
+
+radar-app.authenticated:has(radar-participations.kanban-layout) {
+  height: 100dvh;
+  min-height: 0;
+  grid-template-rows: minmax(0, 1fr);
+  overflow: hidden;
+}
+radar-app.authenticated .workspace:has(> radar-participations.kanban-layout) {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding-bottom: 18px;
+  overflow: hidden;
+}
+
+@media (max-width: 840px) {
+  radar-app.authenticated:has(radar-participations.kanban-layout) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  radar-app.authenticated .workspace:has(> radar-participations.kanban-layout) {
+    padding-block: 14px calc(75px + env(safe-area-inset-bottom));
+  }
 }
