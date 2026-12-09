@@ -2,8 +2,10 @@ import { DatePipe, KeyValuePipe } from '@angular/common';
 import { afterNextRender, Component, computed, DestroyRef, ElementRef, inject, Injector, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
+import { Title } from '@angular/platform-browser';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { catchError, map, of, switchMap } from 'rxjs';
+import { ActionIcon } from '../shared/action-icon';
 import { errorMessage } from '../shared/radar-api';
 import { Details, eventTypes, FollowUp, Item, OfficialItem, outcomes, ParticipationApi, Stage, stages, Task, taskStatuses, Work } from './participation-api';
 import { actions, brasiliaOffset, dateInput, dateOutput, interrupted, needsReview, officialStatus } from './participation-work';
@@ -25,7 +27,7 @@ const sections = [
 ] as const;
 
 @Component({
-  imports: [DatePipe, FormsModule, KeyValuePipe, RouterLink],
+  imports: [ActionIcon, DatePipe, FormsModule, KeyValuePipe, RouterLink],
   templateUrl: './participation-detail.html',
   styleUrl: './participations.css',
 })
@@ -34,6 +36,7 @@ export class ParticipationDetail {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly injector = inject(Injector);
+  private readonly pageTitle = inject(Title);
   private readonly drawer = viewChild.required<ElementRef<HTMLDialogElement>>('drawer');
   private readonly destroyRef = inject(DestroyRef);
   protected readonly details = signal<Details | null>(null);
@@ -41,6 +44,7 @@ export class ParticipationDetail {
   protected readonly loading = signal(true);
   protected readonly pending = signal(false);
   protected readonly expanded = signal(false);
+  protected readonly expandLabel = computed(() => this.expanded() ? 'Voltar ao painel lateral' : 'Expandir ficha');
   protected readonly editingTask = signal<string | null>(null);
   protected readonly stagePending = signal<Stage | null>(null);
   protected readonly error = signal('');
@@ -259,6 +263,7 @@ export class ParticipationDetail {
     this.stagePending.set(null);
     this.details.set(details);
     this.draft.set(details.entry.work);
+    this.pageTitle.setTitle(`${details.entry.title} · Radar de Editais`);
   }
 }
 

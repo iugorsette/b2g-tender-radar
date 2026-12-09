@@ -2,6 +2,7 @@ import { DatePipe } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
+import { ActionIcon } from '../shared/action-icon';
 import { catchError, exhaustMap, map, merge, of, Subject, timer } from 'rxjs';
 import { errorMessage } from '../shared/radar-api';
 import { Entry, ParticipationApi } from './participation-api';
@@ -10,7 +11,7 @@ import { actions, actionTime, brasiliaOffset, dateInput } from './participation-
 const dayMs = 24 * 60 * 60 * 1000;
 
 @Component({
-  imports: [DatePipe, RouterLink],
+  imports: [ActionIcon, DatePipe, RouterLink],
   templateUrl: './participation-agenda.html',
   styleUrl: './participations.css',
 })

@@ -1,13 +1,17 @@
-<dialog #drawer class="participation-drawer" [class.drawer-expanded]="expanded()" aria-label="Ficha de participação" (cancel)="close($event)">
-  <div class="drawer-top">
-    <span>Ficha de participação</span>
-    <div class="work-actions">
-      <button type="button" class="secondary drawer-expand" (click)="expanded.set(!expanded())">
-        {{ expanded() ? 'Voltar ao painel lateral' : 'Expandir' }}
+<dialog #drawer class="participation-drawer" [class.drawer-expanded]="expanded()" aria-labelledby="participation-title" (cancel)="close($event)">
+  <header class="drawer-top">
+    <h1 id="participation-title">{{ details()?.entry?.title ?? 'Detalhes do edital' }}</h1>
+    <div class="drawer-tools">
+      <button type="button" class="secondary icon-button drawer-expand" (click)="expanded.set(!expanded())"
+        [attr.aria-label]="expandLabel()" [attr.title]="expandLabel()">
+        <svg [radarIcon]="expanded() ? 'collapse' : 'expand'"></svg>
       </button>
-      <button type="button" class="secondary" autofocus [disabled]="pending()" (click)="close()">Fechar</button>
+      <button type="button" class="secondary icon-button" aria-label="Fechar ficha" title="Fechar ficha"
+        autofocus [disabled]="pending()" (click)="close()">
+        <svg radarIcon="close"></svg>
+      </button>
     </div>
-  </div>
+  </header>
   @if (form()) {
     <nav class="drawer-nav" aria-label="Seções da ficha">
       @for (section of sections; track section[0]) {
@@ -22,10 +26,9 @@
     @if (details(); as data) {
       @let entry = data.entry;
       @let status = official();
-      <header class="drawer-heading">
+      <div class="drawer-heading">
         <div>
           <p class="overline">{{ entry.publisher ? entry.publisher + ' · ' : '' }}{{ entry.uf }}</p>
-          <h1>{{ entry.title }}</h1>
           <div class="portfolio-signals drawer-stage">
             <span class="status PUBLISHED">{{ stages[draft()?.stage ?? entry.work.stage] }}</span>
             @if (status?.interrupted) { <span class="status SUSPENDED">{{ status?.label }}</span> }
@@ -41,7 +44,7 @@
             <a class="action-link secondary" [href]="portal" target="_blank" rel="noopener noreferrer">Portal de origem</a>
           }
         </div>
-      </header>
+      </div>
 
       @if (nextAction(); as next) {
         <section class="drawer-next" aria-label="Próxima ação">
@@ -86,6 +89,8 @@
             }
             <ul class="work-entries checklist-list">
               @for (task of work.tasks; track task.id) {
+                @let editing = editingTask() === task.id;
+                @let editLabel = editing ? 'Recolher tarefa' : 'Editar tarefa';
                 <li class="work-entry" [class.task-done]="task.status === 'DONE'">
                   <div class="task-row">
                     @if (task.status !== 'DISMISSED') {
@@ -110,14 +115,14 @@
                       @if (task.status === 'DISMISSED') {
                         <button type="button" class="entry-action" [attr.aria-label]="'Reabrir tarefa: ' + task.title" (click)="reopenTask(task.id)">Reabrir</button>
                       }
-                      <button type="button" class="entry-action" [attr.aria-expanded]="editingTask() === task.id"
-                        [attr.aria-label]="(editingTask() === task.id ? 'Recolher tarefa: ' : 'Editar tarefa: ') + task.title"
-                        (click)="editingTask.set(editingTask() === task.id ? null : task.id)">
-                        {{ editingTask() === task.id ? 'Recolher' : 'Editar' }}
+                      <button type="button" class="entry-action icon-button" [attr.aria-expanded]="editing"
+                        [attr.aria-label]="editLabel + ': ' + task.title" [attr.title]="editLabel"
+                        (click)="editingTask.set(editing ? null : task.id)">
+                        <svg [radarIcon]="editing ? 'chevron-up' : 'edit'"></svg>
                       </button>
                     </div>
                   </div>
-                  @if (editingTask() === task.id) {
+                  @if (editing) {
                     <div class="work-grid entry-editor">
                       <label class="field work-wide">Tarefa <input maxlength="240" [ngModel]="task.title" (ngModelChange)="changeTask(task.id, { title: $event })"></label>
                       <label class="field">Prazo (Brasília) <input type="datetime-local" [ngModel]="task.dueInput" (ngModelChange)="taskDue(task.id, $event)"></label>
@@ -246,8 +251,8 @@
                 <ul class="record-list work-catalog">
                   @for (item of work.catalog; track item.number) {
                     <li><span>{{ item.number }} · {{ item.description }}</span>
-                      <button type="button" class="secondary" (click)="addItem('Item ' + item.number + ' — ' + item.description, item)"
-                        [attr.aria-label]="'Adicionar item ' + item.number">Adicionar</button>
+                      <button type="button" class="secondary icon-button" (click)="addItem('Item ' + item.number + ' — ' + item.description, item)"
+                        [attr.aria-label]="'Adicionar item ' + item.number" title="Adicionar item"><svg radarIcon="plus"></svg></button>
                     </li>
                   } @empty { <li>Nenhum item disponível para esta busca.</li> }
                 </ul>

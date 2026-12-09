@@ -195,11 +195,15 @@
       </div>
       @if (page.totalPages > 1) {
         <nav class="pagination" aria-label="Páginas de editais">
-          <button class="secondary" type="button" [disabled]="loading() || page.page === 0"
-            (click)="goToPage(page.page - 1, resultsTitle)">Anterior</button>
+          <button class="secondary icon-button" type="button" [disabled]="loading() || page.page === 0"
+            aria-label="Página anterior" title="Página anterior" (click)="goToPage(page.page - 1, resultsTitle)">
+            <svg radarIcon="chevron-left"></svg>
+          </button>
           <span class="tabular">Página {{ page.page + 1 }} de {{ page.totalPages }}</span>
-          <button class="secondary" type="button" [disabled]="loading() || page.page + 1 >= page.totalPages"
-            (click)="goToPage(page.page + 1, resultsTitle)">Próxima</button>
+          <button class="secondary icon-button" type="button" [disabled]="loading() || page.page + 1 >= page.totalPages"
+            aria-label="Próxima página" title="Próxima página" (click)="goToPage(page.page + 1, resultsTitle)">
+            <svg radarIcon="chevron-right"></svg>
+          </button>
         </nav>
       }
     </footer>

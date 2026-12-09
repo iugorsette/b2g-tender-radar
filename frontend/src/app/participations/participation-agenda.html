@@ -7,9 +7,13 @@
   <div class="agenda-toolbar">
     <h2 aria-live="polite">{{ week().start | date:'dd/MM':zone }} a {{ week().end | date:'dd/MM/yyyy':zone }}</h2>
     <div class="work-actions" role="group" aria-label="Selecionar semana">
-      <button type="button" class="secondary" aria-label="Semana anterior" (click)="changeWeek(-1)">‹</button>
+      <button type="button" class="secondary icon-button" aria-label="Semana anterior" title="Semana anterior" (click)="changeWeek(-1)">
+        <svg radarIcon="chevron-left"></svg>
+      </button>
       <button type="button" class="secondary" (click)="offset.set(0)">Esta semana</button>
-      <button type="button" class="secondary" aria-label="Próxima semana" (click)="changeWeek(1)">›</button>
+      <button type="button" class="secondary icon-button" aria-label="Próxima semana" title="Próxima semana" (click)="changeWeek(1)">
+        <svg radarIcon="chevron-right"></svg>
+      </button>
     </div>
   </div>
   @if (error()) {

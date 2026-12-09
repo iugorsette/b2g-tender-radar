@@ -4,6 +4,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { catchError, exhaustMap, filter, of, Subject, Subscription, takeUntil, timer } from 'rxjs';
+import { ActionIcon } from '../shared/action-icon';
 import {
   errorMessage, MockStage, PncpProgress, pncpIsActive, RadarApi, states, TenderPage, TenderSort, TenderStatus,
 } from '../shared/radar-api';
@@ -18,7 +19,7 @@ import { TenderStatusPipe } from './tender-status.pipe';
 import { TenderSaveButton } from './tender-save-button';
 
 @Component({
-  imports: [CurrencyPipe, DatePipe, FormsModule, RelativeTimePipe, RouterLink, TenderSaveButton, TenderStatusPipe],
+  imports: [ActionIcon, CurrencyPipe, DatePipe, FormsModule, RelativeTimePipe, RouterLink, TenderSaveButton, TenderStatusPipe],
   templateUrl: './tender-list.html',
 })
 export class TenderList {

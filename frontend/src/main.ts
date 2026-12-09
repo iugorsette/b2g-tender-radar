@@ -19,7 +19,7 @@ const routes: Routes = [
     path: 'participations', title: 'Gestão de Editais' + titleSuffix, canActivate: [requireAuthenticated],
     loadComponent: () => import('./app/participations/participation-list').then(m => m.ParticipationList),
     children: [
-      { path: ':id', title: 'Ficha de participação' + titleSuffix, loadComponent: () => import('./app/participations/participation-detail').then(m => m.ParticipationDetail) },
+      { path: ':id', title: 'Detalhes do edital' + titleSuffix, loadComponent: () => import('./app/participations/participation-detail').then(m => m.ParticipationDetail) },
     ],
   },
   { path: 'agenda', title: 'Agenda' + titleSuffix, canActivate: [requireAuthenticated], loadComponent: () => import('./app/participations/participation-agenda').then(m => m.ParticipationAgenda) },

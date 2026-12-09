@@ -53,10 +53,8 @@ radar-app.authenticated { display: grid; grid-template-columns: var(--sidebar-wi
 .brand { display: flex; align-items: center; gap: 10px; color: inherit; font-weight: 750; text-decoration: none; margin: 0 4px 24px; }
 .brand small { display: block; color: #a9b9cc; font-weight: 400; margin-top: 2px; }
 .radar-mark { flex: 0 0 32px; display: block; }
-.sidebar-toggle { display: flex; align-items: center; gap: 12px; flex-shrink: 0; margin-top: auto; margin-bottom: 8px; background: transparent; color: #b9c7d7; }
+.sidebar-toggle { align-self: start; margin-top: auto; margin-bottom: 8px; background: transparent; color: #b9c7d7; }
 .sidebar-toggle:hover { color: #ecf6ff; background: #20394a; }
-.sidebar-chevron { width: 8px; height: 8px; border: solid currentColor; border-width: 0 0 2px 2px; transform: rotate(45deg); }
-.sidebar-collapsed .sidebar-chevron { transform: rotate(225deg); }
 .sidebar nav { display: grid; gap: 6px; }
 .sidebar nav a { display: flex; align-items: center; gap: 8px; padding: 11px 12px; color: #b9c7d7; border-radius: 8px; text-decoration: none; font-weight: 620; }
 .sidebar-icon, .logout-icon { width: 20px; height: 20px; flex: 0 0 auto; }
@@ -132,6 +130,8 @@ input:not([type="checkbox"]), select { min-width: 0; width: 100%; min-height: 42
 select { appearance: none; padding-right: 30px; background: linear-gradient(45deg, transparent 50%, #53667b 50%) calc(100% - 15px) 50% / 5px 5px no-repeat, linear-gradient(135deg, #53667b 50%, transparent 50%) calc(100% - 10px) 50% / 5px 5px no-repeat, #fff; }
 input::placeholder { color: #607187; }
 button, .action-link { min-height: 42px; padding: 8px 13px; border-radius: 7px; border: 1px solid transparent; font-size: .875rem; font-weight: 700; white-space: nowrap; }
+.icon-button { display: inline-grid; place-items: center; flex: 0 0 auto; width: 44px; min-height: 44px; padding: 0; }
+.icon-button svg { display: block; width: 20px; height: 20px; }
 .action-link { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
 .primary { color: #fff; background: var(--teal); }
 .primary:hover:not(:disabled) { background: var(--teal-dark); }
@@ -237,11 +237,10 @@ td small { display: block; margin-top: 4px; color: var(--muted); }
   radar-app.authenticated.sidebar-collapsed { --sidebar-width: 72px; }
   .sidebar-collapsed .sidebar { padding-inline: 8px; }
   .sidebar-collapsed .brand,
-  .sidebar-collapsed .sidebar-toggle,
   .sidebar-collapsed .sidebar nav a,
   .sidebar-collapsed .sidebar-account { justify-content: center; }
+  .sidebar-collapsed .sidebar-toggle { align-self: center; }
   .sidebar-collapsed .brand-label,
-  .sidebar-collapsed .sidebar-toggle-label,
   .sidebar-collapsed .sidebar-link-label,
   .sidebar-collapsed .logout-label,
   .sidebar-collapsed .account-role { display: none; }

@@ -1,12 +1,13 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { ActionIcon } from './shared/action-icon';
 import { Session } from './shared/session';
 
 const sidebarStorageKey = 'radar.sidebarCollapsed';
 
 @Component({
   selector: 'radar-app',
-  imports: [RouterLink, RouterLinkActive, RouterOutlet],
+  imports: [ActionIcon, RouterLink, RouterLinkActive, RouterOutlet],
   host: {
     '[class.authenticated]': 'session.access() !== null',
     '[class.sidebar-collapsed]': 'sidebarCollapsed()',
@@ -51,11 +52,10 @@ const sidebarStorageKey = 'radar.sidebarCollapsed';
             </a>
           }
         </nav>
-        <button class="sidebar-toggle" type="button" aria-controls="sidebar-nav"
+        <button class="sidebar-toggle icon-button" type="button" aria-controls="sidebar-nav"
           [attr.aria-expanded]="!sidebarCollapsed()" [attr.title]="sidebarToggleLabel()"
           [attr.aria-label]="sidebarToggleLabel()" (click)="toggleSidebar()">
-          <span class="sidebar-chevron" aria-hidden="true"></span>
-          <span class="sidebar-toggle-label">{{ sidebarToggleLabel() }}</span>
+          <svg [radarIcon]="sidebarCollapsed() ? 'chevron-right' : 'chevron-left'"></svg>
         </button>
         <div class="sidebar-account">
           <span class="account-role">{{ session.operator() ? 'Operador' : 'Leitor' }}</span>
