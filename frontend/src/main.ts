@@ -22,6 +22,7 @@ const routes: Routes = [
       { path: ':id', title: 'Ficha de participação' + titleSuffix, loadComponent: () => import('./app/participations/participation-detail').then(m => m.ParticipationDetail) },
     ],
   },
+  { path: 'agenda', title: 'Agenda' + titleSuffix, canActivate: [requireAuthenticated], loadComponent: () => import('./app/participations/participation-agenda').then(m => m.ParticipationAgenda) },
   { path: 'profiles', title: 'Monitoramento' + titleSuffix, canActivate: [requireOperator], loadComponent: () => import('./app/profiles/profiles').then(m => m.Profiles) },
   { path: '', pathMatch: 'full', redirectTo: 'tenders' },
   { path: '**', redirectTo: 'tenders' },

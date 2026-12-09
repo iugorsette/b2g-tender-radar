@@ -33,6 +33,14 @@ const sidebarStorageKey = 'radar.sidebarCollapsed';
             </svg>
             <span class="sidebar-link-label">Gestão de Editais</span>
           </a>
+          <a routerLink="/agenda" routerLinkActive="selected" ariaCurrentWhenActive="page" aria-label="Agenda" title="Agenda">
+            <svg class="sidebar-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+              stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="4" y="6" width="16" height="15" rx="2"/>
+              <path d="M8 3v6m8-6v6M4 11h16m-11 5h2m3 0h2"/>
+            </svg>
+            <span class="sidebar-link-label">Agenda</span>
+          </a>
           @if (session.operator()) {
             <a routerLink="/profiles" routerLinkActive="selected" ariaCurrentWhenActive="page" aria-label="Monitoramento" title="Monitoramento">
               <svg class="sidebar-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor"

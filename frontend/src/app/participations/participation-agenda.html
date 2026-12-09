@@ -1,0 +1,44 @@
+<header class="page-header">
+  <h1>Agenda</h1>
+  <a class="action-link secondary" routerLink="/participations">Gestão de Editais</a>
+</header>
+
+<section class="panel agenda" aria-label="Agenda semanal">
+  <div class="agenda-toolbar">
+    <h2 aria-live="polite">{{ week().start | date:'dd/MM':zone }} a {{ week().end | date:'dd/MM/yyyy':zone }}</h2>
+    <div class="work-actions" role="group" aria-label="Selecionar semana">
+      <button type="button" class="secondary" aria-label="Semana anterior" (click)="changeWeek(-1)">‹</button>
+      <button type="button" class="secondary" (click)="offset.set(0)">Esta semana</button>
+      <button type="button" class="secondary" aria-label="Próxima semana" (click)="changeWeek(1)">›</button>
+    </div>
+  </div>
+  @if (error()) {
+    <div class="feedback error" role="alert">{{ error() }} <button type="button" class="secondary" (click)="reload()">Tentar novamente</button></div>
+  }
+  @if (loading()) {
+    <p class="empty" role="status">Carregando agenda…</p>
+  } @else {
+    @for (day of week().days; track day.date) {
+      <section class="agenda-day">
+        <h3>{{ day.date | date:'EEEE, dd/MM':zone }}</h3>
+        <ul>
+          @for (item of day.items; track item.entry.tenderId + ':' + item.action.id) {
+            <li>
+              <time class="tabular" [attr.datetime]="item.action.at">{{ item.time | date:'HH:mm':zone }}</time>
+              <div>
+                <a class="row-title" [routerLink]="['/participations', item.entry.tenderId]">{{ item.action.label }}</a>
+                <p>{{ item.entry.title }}</p>
+              </div>
+              <div class="work-actions">
+                <span class="status">{{ item.action.official ? 'PNCP' : 'Prazo interno' }}</span>
+                @if (item.time < now()) { <span class="status SUSPENDED">Vencido</span> }
+              </div>
+            </li>
+          }
+        </ul>
+      </section>
+    } @empty {
+      @if (!error()) { <p class="empty">Nenhum compromisso nesta semana.</p> }
+    }
+  }
+</section>
