@@ -16,6 +16,14 @@ const suggested: Record<Stage, string[]> = {
   CLOSED: ['Registrar pontos para o próximo pregão'],
 };
 
+const sections = [
+  ['participation-checklist', 'Checklist'],
+  ['participation-fields', 'Participação'],
+  ['participation-items', 'Itens e lotes'],
+  ['participation-events', 'Disputa'],
+  ['participation-reference', 'Dados e histórico'],
+] as const;
+
 @Component({
   imports: [DatePipe, FormsModule, KeyValuePipe, RouterLink],
   templateUrl: './participation-detail.html',
@@ -32,6 +40,8 @@ export class ParticipationDetail {
   protected readonly draft = signal<Work | null>(null);
   protected readonly loading = signal(true);
   protected readonly pending = signal(false);
+  protected readonly expanded = signal(false);
+  protected readonly editingTask = signal<string | null>(null);
   protected readonly stagePending = signal<Stage | null>(null);
   protected readonly error = signal('');
   protected readonly message = signal('');
@@ -39,6 +49,7 @@ export class ParticipationDetail {
   protected readonly stageOptions = Object.entries(stages) as [Stage, string][];
   protected readonly outcomes = outcomes;
   protected readonly taskStatuses = taskStatuses;
+  protected readonly sections = sections;
   protected readonly eventTypes = eventTypes;
   protected readonly zone = brasiliaOffset;
   protected readonly catalogSearch = signal('');
@@ -53,16 +64,28 @@ export class ParticipationDetail {
     return entry && work ? actions({ ...entry, work }).at(0) : undefined;
   });
   protected readonly dirty = computed(() => this.draft() !== (this.details()?.entry.work ?? null));
+  protected readonly taskProgress = computed(() => {
+    const tasks = this.draft()?.tasks ?? [];
+    return {
+      done: tasks.filter(task => task.status === 'DONE').length,
+      total: tasks.filter(task => task.status !== 'DISMISSED').length,
+    };
+  });
   protected readonly form = computed(() => {
     const draft = this.draft();
     if (!draft) return null;
     const selected = new Set(draft.items.map(item => item.pncpNumber));
+    const itemLabels = new Map(draft.items.map(item => [item.id, item.label]));
     const search = this.catalogSearch().trim().toLowerCase();
     return {
       ...draft,
       sentInput: dateInput(draft.sentAt),
       sessionInput: dateInput(draft.sessionAt),
-      tasks: draft.tasks.map(task => ({ ...task, dueInput: dateInput(task.dueAt) })),
+      tasks: draft.tasks.map(task => ({
+        ...task,
+        dueInput: dateInput(task.dueAt),
+        itemLabel: task.itemId ? itemLabels.get(task.itemId) : undefined,
+      })),
       events: draft.events.map(event => ({ ...event, dueInput: dateInput(event.dueAt) })),
       suggestions: suggested[draft.stage].filter(title => !draft.tasks.some(task => task.title === title)),
       catalog: (this.details()?.entry.official?.items ?? [])
@@ -77,6 +100,9 @@ export class ParticipationDetail {
         this.loading.set(true);
         this.error.set('');
         this.message.set('');
+        this.expanded.set(false);
+        this.editingTask.set(null);
+        this.catalogSearch.set('');
         this.details.set(null);
         this.draft.set(null);
         return this.api.details(params.get('id')!).pipe(
@@ -96,9 +122,7 @@ export class ParticipationDetail {
           afterNextRender(() => {
             const section = stage === 'CLOSED' && result.details?.entry.work.sentAt
               ? 'participation-items' : 'participation-fields';
-            const target = this.drawer().nativeElement.querySelector<HTMLElement>('#' + section);
-            target?.focus({ preventScroll: true });
-            target?.scrollIntoView({ block: 'start' });
+            this.focusSection(section);
           }, { injector: this.injector });
         }
       }
@@ -110,6 +134,12 @@ export class ParticipationDetail {
   protected close(event?: Event): void {
     event?.preventDefault();
     if (!this.pending()) void this.router.navigate(['/participations'], { replaceUrl: true });
+  }
+
+  protected focusSection(id: typeof sections[number][0]): void {
+    const target = this.drawer().nativeElement.querySelector<HTMLElement>('#' + id);
+    target?.focus({ preventScroll: true });
+    target?.scrollIntoView({ block: 'start' });
   }
 
   protected change(patch: Partial<Work>): void {
@@ -161,12 +191,25 @@ export class ParticipationDetail {
     this.changeTask(id, { dueAt: dateOutput(value) });
   }
 
+  protected reopenTask(id: string): void {
+    this.changeTask(id, { status: 'OPEN' });
+    afterNextRender(() => this.drawer().nativeElement.querySelector<HTMLInputElement>(`#task-${id}`)?.focus(),
+      { injector: this.injector });
+  }
+
   protected addEvent(): void {
     const work = this.draft();
     if (!work) return;
+    const id = newId();
     this.change({ events: [...work.events, {
-      id: newId(), title: '', type: 'REQUEST', dueAt: null, resolved: false, note: null, link: null,
+      id, title: '', type: 'REQUEST', dueAt: null, resolved: false, note: null, link: null,
     }] });
+    afterNextRender(() => {
+      const title = this.drawer().nativeElement.querySelector<HTMLInputElement>(`#event-${id}`);
+      const editor = title?.closest('details');
+      if (editor) editor.open = true;
+      title?.focus();
+    }, { injector: this.injector });
   }
 
   protected changeEvent(id: string, patch: Partial<FollowUp>): void {

@@ -186,6 +186,8 @@ Para conferir a paginação, mude **Por página** depois de aplicar um filtro. A
 
 Para conferir **Gestão de Editais**, selecione **Acompanhar edital** na lista e confira a ficha em **Triagem**. Adicione um item manual, inclua uma tarefa sugerida e vincule uma tarefa própria com prazo ao item. Salve e confira a ação nas visualizações **Kanban** e **Lista**. No Kanban, arraste o edital para **Preparando proposta** e depois para **Proposta enviada**. Em uma coluna cheia, confirme que os cartões rolam sob o cabeçalho e que a página permanece fixa. Abra e feche uma ficha e confira se a coluna voltou no mesmo ponto. Confira que o Radar abre a ficha para informar data e itens do envio. Abra **Agenda** pelo menu e confira a tarefa na semana do prazo. Registre o envio, altere o resultado do item e encerre a ficha. Recarregue e consulte a coluna **Encerrado**. Repita com outra conta para verificar a separação das carteiras. Se houver favoritos locais, confira também **Importar salvos deste navegador**.
 
+Na ficha, marque e desmarque uma tarefa pelo checkbox, edite seu prazo e vínculo e teste dispensar e reabrir. Confira que o progresso e a próxima ação mudam antes de salvar. Depois de salvar, recarregue a página e confirme a marcação. Abra um editor de tarefa, use **Expandir** e volte ao painel lateral para conferir que o rascunho e o editor continuam abertos. Reduza a largura da janela ampliada até **Checklist** e **Participação** ficarem empilhados. No celular, confira a ficha em tela cheia e use os atalhos de seção e o botão **Salvar ficha** no rodapé.
+
 ### Teste ponta a ponta local
 
 Na raiz, com Docker e Docker Compose, execute:
