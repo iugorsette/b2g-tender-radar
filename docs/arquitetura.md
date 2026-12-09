@@ -4,7 +4,7 @@ O Radar usa um backend Spring Boot organizado por responsabilidade e um aplicati
 
 ## Controle de acesso
 
-O Spring Security valida a sessão e as permissões antes dos controllers. A conta `reader` consulta editais e revisões. A conta `operator` também administra perfis, alertas, coleta e DLQ. As duas são contas da instalação, configuradas por senha no ambiente e mantidas em memória com hashes BCrypt. Perfis e alertas são compartilhados entre sessões de operador.
+O Spring Security valida a sessão e as permissões antes dos controllers. A conta `reader` consulta editais e revisões e edita a própria carteira de participações. A conta `operator` também administra perfis, alertas, coleta e DLQ. As duas são contas da instalação, configuradas por senha no ambiente e mantidas em memória com hashes BCrypt. Perfis e alertas são compartilhados entre sessões de operador.
 
 O Angular carrega o token CSRF antes de enviar o formulário de login. O Spring Security valida as credenciais e cria a sessão com cookie HttpOnly. O Angular lê o cookie `XSRF-TOKEN` para enviar `X-XSRF-TOKEN` nas mutações. O `EventSource` usa a mesma sessão que as requisições REST. O servidor verifica a validade da sessão antes de enviar eventos e heartbeats, o que encerra uma conexão cuja sessão foi invalidada.
 
@@ -89,3 +89,9 @@ O orçamento vale por modalidade e por execução. Dias encerrados pendentes tê
 A migração V2 classifica os dados históricos como `MOCK`. Mantém chaves, hashes e snapshots anteriores compatíveis com reentregas. Os registros `PNCP` usam a chave `PNCP:<número de controle>` e guardam a referência, órgão e situação da fonte. A lista, o histórico recente de alertas e o SSE usam a fonte ativa. Editais antigos continuam acessíveis por ID e identificados como simulação.
 
 O link oficial segue `https://pncp.gov.br/app/editais/{cnpj}/{ano}/{sequencial}`, a partir do número de controle fornecido pelo PNCP. [API oficial de consulta](https://pncp.gov.br/api/consulta/swagger-ui/index.html) · [Manual PNCP](https://pncp.gov.br/manual/pt-br/latest/singlehtml/)
+
+## Carteira de participações
+
+A migração V4 cria fichas com chave composta pelo login autenticado e pelo UUID do edital. A ficha grava os dados manuais em um agregado JSONB. O backend valida as relações entre itens e tarefas, o envio e o encerramento. A atualização compara a versão esperada. A ficha e o registro de histórico da nova versão são gravados na mesma transação.
+
+Os dados complementares do PNCP são compartilhados por edital. O agendamento seleciona pendências de fichas ativas a cada 15 segundos, com até três editais por rodada. Uma reserva curta no PostgreSQL permite recuperar trabalho após interrupção e evita que duas instâncias gravem a mesma consulta. As chamadas HTTP ocorrem fora da transação e a próxima tentativa fica disponível em 15 minutos, respeitando a fila. O catálogo consulta até 15 páginas de 100 itens. A revisão própria dos dados complementares permite sinalizar mudanças de prazo sem alterar o contrato de ingestão, o hash das mensagens ou o histórico público de editais.

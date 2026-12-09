@@ -171,6 +171,37 @@ async function checkSecurity() {
   console.log('OK: login, permissões por papel, logout e proteção CSRF pelo Nginx.');
 }
 
+async function checkParticipation(tenderId) {
+  const reader = new Map();
+  await login(reader, 'reader', 'e2e-reader-local');
+  const url = api + '/participations/' + tenderId;
+  await request(api + '/participations', { session: new Map(), status: 401 });
+  const followed = await request(url, { method: 'POST', session: reader });
+  assert.equal(followed.entry.work.stage, 'TRIAGE');
+  assert.equal(followed.history.length, 1);
+  assert.equal((await request(url, { method: 'POST', session: reader })).entry.version, 0);
+  await request(url, { status: 404 });
+  await request(url, { method: 'POST', session: reader, csrf: false, status: 403 });
+  const item = { id: randomUUID(), label: 'Lote 2', submitted: true, outcome: null };
+  const second = { id: randomUUID(), label: 'Lote 3', submitted: true, outcome: null };
+  const task = { id: randomUUID(), title: 'Validar documento', status: 'OPEN', itemId: item.id,
+    dueAt: '2026-12-12T15:30:00Z', note: 'Pedir via portal' };
+  const work = { ...followed.entry.work, stage: 'SUBMITTED', sentAt: '2026-12-12T12:00:00Z',
+    notes: 'Envio registrado', items: [item, second], tasks: [task] };
+  const submitted = await request(url, { method: 'PUT', session: reader, body: { version: 0, work } });
+  assert.equal(submitted.entry.version, 1);
+  assert.equal(submitted.entry.work.tasks[0].dueAt, task.dueAt);
+  await request(url, { method: 'PUT', session: reader, status: 409, body: { version: 0, work } });
+  const close = { ...work, stage: 'CLOSED', items: [{ ...item, outcome: 'WON' }, second] };
+  await request(url, { method: 'PUT', session: reader, status: 400, body: { version: 1, work: close } });
+  close.items[1] = { ...second, outcome: 'LOST' };
+  const closed = await request(url, { method: 'PUT', session: reader, body: { version: 1, work: close } });
+  assert.equal(closed.entry.work.stage, 'CLOSED');
+  assert.equal(closed.history.length, 3);
+  assert.equal((await request(api + '/participations')).length, 0);
+  return reader;
+}
+
 async function checkWorkflow() {
   await until('API iniciar em modo simulado e com banco vazio', async () => {
     try {
@@ -194,6 +225,7 @@ async function checkWorkflow() {
   });
   assert.equal(original.revision, 1);
   assert.equal(original.status, 'PUBLISHED');
+  const participant = await checkParticipation(original.id);
   await until('gravação do lote original', async () =>
     (await request(api + '/tenders')).totalItems === 12);
 
@@ -232,6 +264,14 @@ async function checkWorkflow() {
     assert.deepEqual(detail.versions.map(version => version.status), ['AMENDED', 'PUBLISHED']);
     assert.deepEqual(detail.versions.map(version => version.snapshot.estimatedValue), [520000, 480000]);
     assert.ok((await request(api + '/alerts')).some(item => item.id === alert.id));
+    const url = api + '/participations/' + original.id;
+    const { entry } = await request(url, { session: participant });
+    assert.equal(entry.reviewedTenderRevision, 1);
+    assert.equal(entry.tenderRevision, 2);
+    const reviewed = await request(url + '/review', { method: 'POST', session: participant,
+      body: { version: entry.version, tenderRevision: entry.tenderRevision, officialRevision: entry.officialRevision } });
+    assert.equal(reviewed.entry.reviewedTenderRevision, 2);
+    assert.equal(reviewed.entry.work.notes, 'Envio registrado');
   } finally {
     disconnect.abort();
   }

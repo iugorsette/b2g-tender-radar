@@ -41,6 +41,8 @@ class ApiSecurity {
                         .requestMatchers(HttpMethod.GET, "/api/v1/session/csrf").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/session", "/api/v1/tenders", "/api/v1/tenders/*")
                             .hasAnyRole("READER", "OPERATOR")
+                        .requestMatchers("/api/v1/participations", "/api/v1/participations/**")
+                            .hasAnyRole("READER", "OPERATOR")
                         .requestMatchers("/api/v1/**").hasRole("OPERATOR")
                         .anyRequest().denyAll())
                 .formLogin(form -> form.loginPage("/login").loginProcessingUrl("/api/v1/session/login")
