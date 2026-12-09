@@ -8,9 +8,11 @@ A fonte padrão é a API pública do Portal Nacional de Contratações Públicas
 
 - **Editais reais.** Coleta agendada ou manual no PNCP, com filtros por texto, UF e situação. Cada edital informa o órgão publicador, o número de controle e o link oficial.
 - **Histórico.** Registro de cada revisão, comparação por campo e indicação de publicação, retificação ou suspensão.
+- **Gestão de Editais.** Carteira por conta com Kanban e Lista, checklist personalizável e acompanhamento de cada item ou lote até o resultado.
+- **Agenda.** Tela semanal com prazos oficiais, sessões e tarefas com data.
 - **Monitoramento.** Perfis por palavras-chave, UF e valor estimado, com notificações em tempo real via SSE.
 - **Operação.** Retentativas automáticas de processamento, consulta à fila de falhas e reprocessamento pela API.
-- **Acesso.** A conta `operator` administra coleta, perfis, alertas e DLQ. A conta opcional `reader` consulta editais e revisões.
+- **Acesso.** A conta `operator` administra coleta, perfis, alertas e DLQ. A conta opcional `reader` consulta editais e revisões e gerencia a própria carteira.
 
 ## Experimente
 
@@ -73,7 +75,7 @@ flowchart LR
 ./scripts/test-e2e.sh
 ```
 
-O script usa um Compose isolado com dados simulados para verificar coleta, histórico, alerta SSE e reprocessamento de falhas.
+O script usa um Compose isolado com dados simulados para verificar coleta, gestão de participações, histórico, alerta SSE e reprocessamento de falhas.
 
 ## Próximas evoluções
 

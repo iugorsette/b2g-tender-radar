@@ -184,7 +184,7 @@ Para conferir o painel de coleta, entre como operador durante uma execução age
 
 Para conferir a paginação, mude **Por página** depois de aplicar um filtro. A lista volta à primeira página com o filtro ativo. Abra um edital e volte para conferir se o tamanho e a página foram restaurados. Em uma janela estreita, role até o fim da lista e confira se a marca e a saída continuam no topo, os atalhos continuam na parte inferior e a paginação está acessível acima da barra.
 
-Para conferir **Meus editais**, salve um item pela lista e outro pelo detalhe. Abra **Meus editais** no menu, recarregue a página e confira os dois itens. Abra um deles, volte à lista de salvos e remova-o. Confira também se o ícone na listagem perde a marcação após a remoção.
+Para conferir **Gestão de Editais**, selecione **Acompanhar edital** na lista e confira a ficha em **Triagem**. Adicione um item manual, inclua uma tarefa sugerida e vincule uma tarefa própria com prazo ao item. Salve e confira a ação nas visualizações **Kanban** e **Lista**. No Kanban, arraste o edital para **Preparando proposta** e depois para **Proposta enviada**. Em uma coluna cheia, confirme que os cartões rolam sob o cabeçalho e que a página permanece fixa. Abra e feche uma ficha e confira se a coluna voltou no mesmo ponto. Confira que o Radar abre a ficha para informar data e itens do envio. Abra **Agenda** pelo menu e confira a tarefa na semana do prazo. Registre o envio, altere o resultado do item e encerre a ficha. Recarregue e consulte a coluna **Encerrado**. Repita com outra conta para verificar a separação das carteiras. Se houver favoritos locais, confira também **Importar salvos deste navegador**.
 
 ### Teste ponta a ponta local
 
@@ -197,3 +197,27 @@ Na raiz, com Docker e Docker Compose, execute:
 O script sobe backend, frontend, RabbitMQ e PostgreSQL em um projeto Compose temporário, com volumes próprios, portas acessíveis apenas na rede de teste e o agendamento desabilitado. A suíte usa o mock para exercitar a coleta e a retificação, verifica as revisões pela API e confere a recuperação do histórico e a retomada de alertas SSE após reconectar pelo Nginx. Também testa a recuperação de um evento válido e a contagem de republicações quando a falha persiste.
 
 A suíte também verifica login com senha inválida, permissões das duas contas, ausência de sessão, proteção CSRF e encerramento da sessão. Ao terminar, o script remove os contêineres, a rede e os volumes do projeto temporário. Em caso de falha, imprime o erro e os logs dos serviços antes da limpeza.
+
+## Dados de demonstração da Gestão de Editais
+
+Com o Compose local em execução e a senha da conta configurada em `.env`, rode na raiz do projeto:
+
+```sh
+node scripts/seed-participations.mjs
+```
+
+O script cria dez editais simulados identificados por **(demonstração)**, com prazos vencidos e futuros, tarefas, sessões, mudanças a revisar e resultados parciais ou encerrados. Abra **Gestão de Editais** como `operator`. As fichas encerradas aparecem na coluna **Encerrado** e na **Lista**. Para preencher a carteira de leitor, rode com o argumento `reader`. Repetir o comando preserva as fichas e datas já registradas.
+
+## API de participações
+
+Leitores e operadores usam a sessão e a proteção CSRF das demais rotas. O identificador nas rotas é o UUID do edital.
+
+| Método e rota | Operação |
+| --- | --- |
+| `GET /api/v1/participations` | Lista as fichas da conta com dados do edital, estado de trabalho, versão e referências de revisão. |
+| `GET /api/v1/participations/{id}` | Consulta a ficha e seu histórico. |
+| `POST /api/v1/participations/{id}` | Acompanha o edital. Uma chamada repetida retorna a ficha existente. |
+| `PUT /api/v1/participations/{id}` | Salva o agregado `work` enviado com a `version` atual. |
+| `POST /api/v1/participations/{id}/review` | Confirma a leitura usando `version`, `tenderRevision` e `officialRevision`. |
+
+Um edital ou uma ficha indisponível para a conta devolve `404`. Uma versão desatualizada devolve `409`. O backend retorna `400` para dados inválidos, como um encerramento com resultado pendente. Datas enviadas pela API são valores ISO 8601 com fuso. O detalhe da contratação usa a API de consulta do PNCP. O endereço da API de itens pode ser ajustado por `RADAR_PNCP_ITEMS_BASE_URL` no ambiente do backend.

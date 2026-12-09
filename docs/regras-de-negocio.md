@@ -67,9 +67,29 @@ No PNCP, suspensão, revogação e anulação entram no grupo de editais interro
 - O detalhe apresenta o estado atual e as revisões da mais recente para a mais antiga. A comparação mostra mudanças de situação, título, descrição, valor, UF, URL, órgão publicador e situação oficial. A interface inicia com as duas últimas versões e permite escolher outras.
 - Os snapshots são completos e imutáveis. O contador de revisão exibido ao usuário corresponde ao conteúdo. O campo técnico `@Version` também pode mudar ao registrar uma observação sem revisão nova.
 
-## Meus editais
+## Gestão de Editais
 
-Leitores e operadores podem salvar um edital pela lista ou pelo detalhe e acessá-lo em **Meus editais** no menu. É possível remover um item nessa tela ou desmarcá-lo onde foi salvo. A lista fica neste navegador, separada entre os perfis de leitor e operador. Ao abrir um item salvo, o Radar consulta o detalhe atual do edital.
+A ação **Acompanhar edital** na lista ou no detalhe cria uma ficha em **Triagem**. A carteira fica no servidor e acompanha o login de leitor ou operador. Sessões que usam o mesmo login veem a mesma carteira. O Radar oferece a importação dos salvos do navegador para o login correspondente. Importações repetidas preservam fichas que já existem.
+
+| Etapa | Dados da participação |
+| --- | --- |
+| Triagem | Itens e lotes de interesse, motivo da decisão e anotações. |
+| Preparando proposta | Checklist de cotação, especificações, documentos e proposta. |
+| Proposta enviada | Data e hora do envio, itens enviados, protocolo opcional e sessão quando conhecida. |
+| Acompanhando disputa e resultado | Sessões, diligências, convocações, habilitação, recursos e resultados parciais. |
+| Encerrado | Desfecho de todos os itens enviados ou motivo do encerramento sem envio. |
+
+O fornecedor pode adicionar sugestões da etapa e criar tarefas próprias, cada uma com situação, prazo, nota, link e vínculo opcional a um item ou lote. Ele pode concluir, dispensar e reabrir tarefas. O avanço da etapa é manual, assim como correções e reabertura da ficha. O histórico registra mudanças de etapa, edições e a confirmação de leitura de mudanças oficiais.
+
+A Gestão de Editais abre em **Kanban** na primeira visita e guarda a visualização escolhida no navegador. A Lista agrupa os editais por etapa e ordena cada grupo pelo prazo da próxima ação, começando pelas vencidas. O Kanban tem a mesma ordem por etapa. Os cartões exibem a próxima ação, o prazo e mudanças ou bloqueios que pedem atenção. Cartões encerrados resumem os desfechos. O Kanban ocupa a altura disponível, com rolagem vertical dentro das colunas abaixo dos cabeçalhos. Para mudar de etapa, arraste o cartão ou edite a etapa na ficha. A ficha abre em um painel lateral no desktop e em tela cheia no celular, mantendo o quadro ou a lista no fundo. Quando a mudança exige dados ainda ausentes, o Radar abre a ficha na seção que precisa ser preenchida. A etapa fica registrada no histórico quando a mudança é salva.
+
+As próximas ações consideram o prazo oficial de propostas, sessões e tarefas abertas. O prazo de envio sai das ações quando o envio é registrado. Uma suspensão pausa o prazo oficial e preserva os dados de trabalho. As duas visualizações incluem as fichas encerradas.
+
+O Radar consulta o PNCP para obter a janela de propostas, a situação, os itens e o portal de origem. Mostra quando consultou os dados pela última vez e preserva os dados em caso de falha. Datas são exibidas no horário de Brasília. Após a referência inicial, mudanças oficiais ficam a revisar até confirmação do usuário. A situação oficial pode mudar enquanto a etapa do fornecedor permanece a mesma.
+
+## Agenda
+
+A Agenda tem acesso próprio no menu. Organiza por semana os prazos oficiais de envio de propostas, as sessões a acompanhar e as pendências com data das fichas ativas da conta. Exibe a origem do prazo e abre a ficha a partir do compromisso. O horário de referência é Brasília.
 
 ## Perfis de monitoramento
 
