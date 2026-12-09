@@ -220,7 +220,10 @@ As capturas mostram o Radar com dados de demonstração. Os vídeos são curtos 
 
 ![Kanban da Gestão de Editais com dez editais de demonstração distribuídos em cinco etapas](imagens/gestao-kanban.png)
 
-**Checklist e ficha ampliada.** Abra o cartão, use o ícone de expandir e marque uma tarefa. O rodapé confirma o salvamento automático. Ao fechar a ficha, o cartão já mostra a próxima ação. [Assistir ao vídeo do checklist e do salvamento automático (MP4)](videos/ficha-checklist.mp4).
+**Checklist e ficha ampliada.** Abra o cartão, use o ícone de expandir e marque uma tarefa. O rodapé confirma o salvamento automático. Ao fechar a ficha, o cartão já mostra a próxima ação.
+
+https://github.com/user-attachments/assets/a59cb451-4af0-419c-8b44-03131c8be6ea
+
 
 ![Ficha ampliada com o checklist ao lado dos campos de participação e o rodapé indicando Tudo salvo](imagens/ficha-checklist-expandida.png)
 
@@ -228,7 +231,10 @@ As capturas mostram o Radar com dados de demonstração. Os vídeos são curtos 
 
 ![Agenda semanal com tarefas, sessões e prazos distribuídos pelos dias da semana](imagens/agenda-semanal.png)
 
-**No celular.** Abra uma tarefa pela Agenda. A ficha ocupa a tela inteira, e os atalhos no cabeçalho levam ao checklist e aos campos de participação. [Assistir ao vídeo da Agenda no celular (MP4)](videos/agenda-no-celular.mp4).
+**No celular.** Abra uma tarefa pela Agenda. A ficha ocupa a tela inteira, e os atalhos no cabeçalho levam ao checklist e aos campos de participação.
+
+https://github.com/user-attachments/assets/6ecf1969-737b-4fee-8e7d-f877af9a8419
+
 
 ![Ficha em tela cheia no celular, com título do edital, atalhos de seção e progresso do checklist](imagens/ficha-no-celular.png)
 
