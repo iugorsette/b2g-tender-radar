@@ -244,6 +244,23 @@ async function checkWorkflow() {
   assert.deepEqual(largePage.items.map(item => item.id), recent.items.map(item => item.id));
   await request(api + '/tenders?sort=invalid', { status: 400 });
 
+  const byLocation = await request(api + '/tenders?uf=sp,RJ,SP&municipality=4106902,3550308&size=2');
+  assert.equal(byLocation.totalItems, 3);
+  assert.equal(byLocation.totalPages, 2);
+  const allLocations = await request(api + '/tenders?uf=SP,RJ&municipality=4106902,3550308');
+  assert.deepEqual(allLocations.items.map(item => item.snapshot.uf).sort(), ['PR', 'RJ', 'SP']);
+  const byMunicipality = await request(api + '/tenders?municipality=4106902');
+  assert.deepEqual(byMunicipality.items.map(item => item.snapshot.ibgeCode), ['4106902']);
+  const byValue = await request(api + '/tenders?uf=SP,RJ&municipality=4106902&minValue=122000&maxValue=315000');
+  assert.deepEqual(byValue.items.map(item => item.snapshot.estimatedValue).sort((a, b) => a - b), [122000, 315000]);
+  const byTextAndStatus = await request(api + '/tenders?uf=SP,RJ&minValue=480000&q=notebooks&status=PUBLISHED');
+  assert.deepEqual(byTextAndStatus.items.map(item => item.id), [original.id]);
+  const atMost = await request(api + '/tenders?maxValue=86500');
+  assert.deepEqual(atMost.items.map(item => item.snapshot.uf), ['RS']);
+  for (const filters of ['uf=SP,XX', 'municipality=123', 'minValue=-1', 'maxValue=1.234', 'minValue=2&maxValue=1']) {
+    await request(api + '/tenders?' + filters, { status: 400 });
+  }
+
   const profile = await request(api + '/profiles', {
     method: 'POST',
     status: 201,
@@ -332,6 +349,8 @@ async function checkDlq() {
     const list = await request(`${api}/tenders?q=${encodeURIComponent(processNumber)}`);
     return list.items.some(item => item.snapshot.processNumber === processNumber && item.revision === 1);
   });
+  const withoutValue = await request(`${api}/tenders?q=${encodeURIComponent(processNumber)}&minValue=0`);
+  assert.equal(withoutValue.totalItems, 0);
   assert.deepEqual(await request(api + '/ops/dlq'), []);
 
   const invalidId = randomUUID();

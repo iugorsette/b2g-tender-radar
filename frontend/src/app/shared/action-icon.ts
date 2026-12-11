@@ -1,6 +1,7 @@
 import { Component, input } from '@angular/core';
 
-type Icon = 'close' | 'expand' | 'collapse' | 'edit' | 'chevron-up' | 'chevron-left' | 'chevron-right' | 'plus';
+type Icon = 'close' | 'expand' | 'collapse' | 'edit' | 'chevron-up' | 'chevron-left' | 'chevron-right' | 'plus'
+  | 'search' | 'filter' | 'eraser' | 'check';
 
 @Component({
   selector: 'svg[radarIcon]',
@@ -24,6 +25,10 @@ type Icon = 'close' | 'expand' | 'collapse' | 'edit' | 'chevron-up' | 'chevron-l
       @case ('chevron-left') { <svg:path d="m15 6-6 6 6 6"/> }
       @case ('chevron-right') { <svg:path d="m9 6 6 6-6 6"/> }
       @case ('plus') { <svg:path d="M12 5v14M5 12h14"/> }
+      @case ('search') { <svg:circle cx="10.5" cy="10.5" r="5.75"/><svg:path d="m15 15 4.5 4.5"/> }
+      @case ('filter') { <svg:path d="M3 5h18l-7 8v5l-4 2v-7L3 5Z"/> }
+      @case ('eraser') { <svg:path d="m4 14 9-9a2 2 0 0 1 3 0l4 4a2 2 0 0 1 0 3l-7 7H8l-4-4a1 1 0 0 1 0-1Zm4-4 8 8m-3 1h8"/> }
+      @case ('check') { <svg:path d="m5 12 4 4L19 6"/> }
     }
   `,
 })

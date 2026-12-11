@@ -82,6 +82,18 @@ export interface TenderPage {
   source: TenderSource;
 }
 
+export interface TenderSearch {
+  query: string;
+  ufs: string[];
+  municipalities: string[];
+  minValue: string;
+  maxValue: string;
+  status: TenderStatus | '';
+  sort: TenderSort;
+  page: number;
+  size: number;
+}
+
 export interface ProfileSettings {
   name: string;
   active: boolean;
@@ -120,10 +132,14 @@ export class RadarApi {
   private readonly tenderCache = new QueryCache<TenderPage>();
   private readonly profileCache = new QueryCache<Profile[]>();
 
-  tenders(q: string, uf: string, status: string, page: number, size: number, sort: TenderSort, refresh = false) {
-    let params = new HttpParams().set('q', q).set('page', page).set('size', size).set('sort', sort);
-    if (uf) params = params.set('uf', uf);
-    if (status) params = params.set('status', status);
+  tenders(search: TenderSearch, refresh = false) {
+    let params = new HttpParams().set('q', search.query).set('page', search.page)
+      .set('size', search.size).set('sort', search.sort);
+    if (search.ufs.length) params = params.set('uf', search.ufs.join(','));
+    if (search.municipalities.length) params = params.set('municipality', search.municipalities.join(','));
+    if (search.minValue) params = params.set('minValue', search.minValue);
+    if (search.maxValue) params = params.set('maxValue', search.maxValue);
+    if (search.status) params = params.set('status', search.status);
     return this.tenderCache.get(params.toString(),
       () => this.http.get<TenderPage>(`${this.base}/tenders`, { params }), refresh);
   }

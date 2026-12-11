@@ -1,4 +1,5 @@
 import { CurrencyPipe, DatePipe } from '@angular/common';
+import { HttpClient } from '@angular/common/http';
 import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
@@ -6,17 +7,28 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { catchError, exhaustMap, filter, of, Subject, Subscription, takeUntil, timer } from 'rxjs';
 import { ActionIcon } from '../shared/action-icon';
 import {
-  errorMessage, MockStage, PncpProgress, pncpIsActive, RadarApi, states, TenderPage, TenderSort, TenderStatus,
+  errorMessage, MockStage, PncpProgress, pncpIsActive, RadarApi, states, statusLabel, TenderPage,
 } from '../shared/radar-api';
 import { Session } from '../shared/session';
 import { PncpFollow } from './pncp-follow';
 import { RelativeTimePipe } from './relative-time.pipe';
 import {
-  initialTenderListState, readTenderListState, restoreTenderListState, saveTenderListState, tenderListParams, tenderPageSizes,
-  TenderListState,
+  initialTenderFilters, initialTenderListState, readTenderListState, restoreTenderListState, saveTenderListState,
+  tenderListKeys, tenderListParams, tenderPageSizes, TenderFilters, TenderListState,
 } from './tender-list-state';
+import {
+  expandStates, formatFilterValue, isInverted, maxMunicipalities, Municipality, normalizeMunicipalityQuery,
+  parseValueInput, regions, toggleSelection,
+} from './tender-filter-values';
 import { TenderStatusPipe } from './tender-status.pipe';
 import { TenderSaveButton } from './tender-save-button';
+
+type LocationFilter = 'regions' | 'ufs' | 'municipalities';
+type FilterChip =
+  | { key: LocationFilter; value: string; label: string }
+  | { key: 'value' | 'status' | 'sort'; label: string };
+
+const municipalityCollator = new Intl.Collator('pt-BR');
 
 @Component({
   imports: [ActionIcon, CurrencyPipe, DatePipe, FormsModule, RelativeTimePipe, RouterLink, TenderSaveButton, TenderStatusPipe],
@@ -25,6 +37,7 @@ import { TenderSaveButton } from './tender-save-button';
 export class TenderList {
   readonly session = inject(Session);
   private readonly api = inject(RadarApi);
+  private readonly http = inject(HttpClient);
   private readonly destroy = inject(DestroyRef);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
@@ -38,6 +51,8 @@ export class TenderList {
   protected readonly now = signal(Date.now());
 
   readonly states = states;
+  readonly regions = regions;
+  readonly municipalityLimit = maxMunicipalities;
   readonly pageSizes = tenderPageSizes;
   readonly pageSize = computed(() => this.listState().size);
   readonly result = signal<TenderPage | null>(null);
@@ -59,14 +74,61 @@ export class TenderList {
   readonly listError = signal('');
   readonly collectionError = signal('');
   readonly filtersOpen = signal(false);
-  readonly activeFilterCount = computed(() => {
-    const { uf, status, sort } = this.listState();
-    return Number(!!uf) + Number(!!status) + Number(sort !== 'recent');
+  readonly filterDraft = signal(initialTenderFilters);
+  readonly catalogLoading = signal(false);
+  readonly catalogError = signal(false);
+  private readonly catalog = signal<Municipality[] | null>(null);
+  private readonly catalogByCode = computed(() => new Map(this.catalog()?.map(city => [city[0], city])));
+  readonly municipalityQuery = signal('');
+  readonly searchingMunicipalities = computed(() => this.normalizedMunicipalityQuery().length >= 2);
+  private readonly normalizedMunicipalityQuery = computed(() => normalizeMunicipalityQuery(this.municipalityQuery()));
+  private readonly indexedMunicipalities = computed(() => this.catalog()?.map(([code, name, uf]) => ({
+    code, label: `${name}/${uf}`, searchable: normalizeMunicipalityQuery(`${name} ${uf}`),
+  })) ?? []);
+  readonly municipalityMatches = computed(() => {
+    const query = this.normalizedMunicipalityQuery();
+    if (!this.searchingMunicipalities()) return { items: [], hasMore: false };
+    const found = this.indexedMunicipalities()
+      .filter(city => city.searchable.includes(query) || city.code.startsWith(query)).slice(0, 26);
+    const selected = new Set(this.filterDraft().municipalities);
+    return {
+      items: found.slice(0, 25).map(city => ({ ...city, checked: selected.has(city.code) })),
+      hasMore: found.length > 25,
+    };
+  });
+  readonly selectedMunicipalities = computed(() => this.filterDraft().municipalities.map(code => ({
+    code, label: this.municipalityLabel(code),
+  })));
+  readonly filterChips = computed(() => {
+    const { regions: selectedRegions, ufs, municipalities, minValue, maxValue, status, sort } = this.listState();
+    const chips: FilterChip[] = [];
+    for (const region of regions) {
+      if (selectedRegions.includes(region.code)) chips.push({ key: 'regions', value: region.code, label: region.label });
+    }
+    for (const uf of ufs) chips.push({ key: 'ufs', value: uf, label: uf });
+    for (const code of municipalities) chips.push({ key: 'municipalities', value: code, label: this.municipalityLabel(code) });
+    if (minValue || maxValue) {
+      const label = minValue && maxValue ? `${formatFilterValue(minValue)} a ${formatFilterValue(maxValue)}`
+        : minValue ? `A partir de ${formatFilterValue(minValue)}` : `Até ${formatFilterValue(maxValue)}`;
+      chips.push({ key: 'value', label });
+    }
+    if (status) {
+      const label = status === 'SUSPENDED' && this.result()?.source === 'PNCP' ? 'Interrompido' : statusLabel[status];
+      chips.push({ key: 'status', label });
+    }
+    if (sort === 'oldest') chips.push({ key: 'sort', label: 'Mais antigas' });
+    return chips;
+  });
+  private readonly draftRange = computed(() => ({
+    minValue: parseValueInput(this.filterDraft().minValue),
+    maxValue: parseValueInput(this.filterDraft().maxValue),
+  }));
+  readonly rangeError = computed(() => {
+    const { minValue, maxValue } = this.draftRange();
+    if (minValue === null || maxValue === null) return 'Informe valores não negativos em reais, com até duas casas decimais.';
+    return isInverted(minValue, maxValue) ? 'O valor mínimo deve ser menor ou igual ao máximo.' : '';
   });
   query = '';
-  uf = '';
-  status: TenderStatus | '' = '';
-  sort: TenderSort = 'recent';
   stage: MockStage = '';
 
   constructor() {
@@ -86,36 +148,104 @@ export class TenderList {
       });
     }
     this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroy)).subscribe(params => {
-      if (!['q', 'uf', 'status', 'sort', 'page', 'size'].some(key => params.has(key))) {
+      if (!tenderListKeys.some(key => params.has(key))) {
         void this.navigate(restoreTenderListState(), true);
         return;
       }
       const state = readTenderListState(params);
+      if (state.query !== this.listState().query) this.query = state.query;
       this.listState.set(state);
-      const { query, uf, status, sort } = state;
-      this.query = query;
-      this.uf = uf;
-      this.status = status;
-      this.sort = sort;
+      if (state.municipalities.length) this.loadMunicipalities();
       saveTenderListState(state);
       this.load();
     });
   }
 
-  applyFilters(): void {
-    this.filtersOpen.set(false);
-    const query = this.query.trim();
-    void this.navigate({ ...this.listState(), query, uf: this.uf, status: this.status, sort: this.sort, page: 0 })
-      .then(changed => {
-        if (!changed) this.load();
-      });
+  submitSearch(): void {
+    this.query = this.query.trim();
+    this.submitState({ ...this.listState(), query: this.query });
   }
 
-  clearFilters(filterToggle: HTMLButtonElement): void {
-    this.query = this.uf = this.status = '';
-    this.sort = 'recent';
-    if (this.filtersOpen()) filterToggle.focus();
-    this.applyFilters();
+  openFilters(drawer: HTMLDialogElement): void {
+    const { regions, ufs, municipalities, minValue, maxValue, status, sort } = this.listState();
+    this.filterDraft.set({
+      regions, ufs, municipalities, status, sort, minValue: minValue.replace('.', ','), maxValue: maxValue.replace('.', ','),
+    });
+    this.municipalityQuery.set('');
+    this.loadMunicipalities();
+    drawer.showModal();
+    this.filtersOpen.set(true);
+  }
+
+  onFiltersClosed(trigger: HTMLButtonElement): void {
+    this.filtersOpen.set(false);
+    trigger.focus();
+  }
+
+  setFilter<K extends keyof TenderFilters>(key: K, value: TenderFilters[K]): void {
+    this.filterDraft.update(draft => ({ ...draft, [key]: value }));
+  }
+
+  toggleLocation(key: LocationFilter, value: string): void {
+    const selected = this.filterDraft()[key];
+    if (key === 'municipalities' && selected.length >= maxMunicipalities && !selected.includes(value)) return;
+    this.setFilter(key, toggleSelection(selected, value));
+  }
+
+  clearFilters(): void {
+    this.filterDraft.set(initialTenderFilters);
+    this.municipalityQuery.set('');
+  }
+
+  applyFilters(drawer: HTMLDialogElement): void {
+    if (this.rangeError()) return;
+    const { minValue, maxValue } = this.draftRange();
+    if (minValue === null || maxValue === null) return;
+    drawer.close();
+    this.submitState({ ...this.listState(), ...this.filterDraft(), minValue, maxValue });
+  }
+
+  removeFilter(chip: FilterChip, trigger: HTMLButtonElement): void {
+    const state = this.listState();
+    switch (chip.key) {
+      case 'regions':
+      case 'ufs':
+      case 'municipalities':
+        this.submitState({ ...state, [chip.key]: state[chip.key].filter(value => value !== chip.value) });
+        break;
+      case 'value': this.submitState({ ...state, minValue: '', maxValue: '' }); break;
+      case 'status': this.submitState({ ...state, status: '' }); break;
+      case 'sort': this.submitState({ ...state, sort: 'recent' }); break;
+    }
+    trigger.focus();
+  }
+
+  loadMunicipalities(): void {
+    if (this.catalog() || this.catalogLoading()) return;
+    this.catalogLoading.set(true);
+    this.catalogError.set(false);
+    this.http.get<Municipality[]>('municipios-ibge.json').pipe(takeUntilDestroyed(this.destroy)).subscribe({
+      next: catalog => {
+        this.catalog.set(catalog.sort((left, right) =>
+          municipalityCollator.compare(left[1], right[1]) || left[2].localeCompare(right[2])));
+        this.catalogLoading.set(false);
+      },
+      error: () => {
+        this.catalogLoading.set(false);
+        this.catalogError.set(true);
+      },
+    });
+  }
+
+  private municipalityLabel(code: string): string {
+    const city = this.catalogByCode().get(code);
+    return city ? `${city[1]}/${city[2]}` : code;
+  }
+
+  private submitState(state: TenderListState): void {
+    void this.navigate({ ...state, page: 0 }).then(changed => {
+      if (!changed) this.load();
+    });
   }
 
   goToPage(page: number, resultsTitle: HTMLHeadingElement): void {
@@ -139,7 +269,7 @@ export class TenderList {
     const state = this.listState();
     this.loading.set(!quiet);
     if (!quiet) this.listError.set('');
-    this.request = this.api.tenders(state.query, state.uf, state.status, state.page, state.size, state.sort, quiet)
+    this.request = this.api.tenders({ ...state, ufs: expandStates(state.ufs, state.regions) }, quiet)
       .pipe(takeUntilDestroyed(this.destroy)).subscribe({
         next: result => {
           const lastPage = Math.max(0, result.totalPages - 1);

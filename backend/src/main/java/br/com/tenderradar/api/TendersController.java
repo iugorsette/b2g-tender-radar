@@ -9,7 +9,9 @@ import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
@@ -48,13 +50,26 @@ public class TendersController {
 
     @GetMapping
     Results list(@RequestParam(defaultValue = "") String q, @RequestParam(required = false) String uf,
+                 @RequestParam(required = false) String municipality,
+                 @RequestParam(required = false) String minValue, @RequestParam(required = false) String maxValue,
                  @RequestParam(required = false) TenderStatus status, @RequestParam(defaultValue = "0") int page,
                  @RequestParam(defaultValue = "12") int size,
                  @RequestParam(defaultValue = "recent") String sort) {
-        String state = uf == null || uf.isBlank() ? null : uf.strip().toUpperCase(Locale.ROOT);
-        if (page < 0 || size < 1 || size > 100 || (long) page * size > Integer.MAX_VALUE || q.length() > 200
-                || (state != null && !ProfilesService.UFS.contains(state))) {
+        if (page < 0 || size < 1 || size > 100 || (long) page * size > Integer.MAX_VALUE || q.length() > 200) {
             throw new IllegalArgumentException("Filtros ou paginação inválidos.");
+        }
+        var states = selections(uf == null ? null : uf.toUpperCase(Locale.ROOT));
+        if (!ProfilesService.UFS.containsAll(states)) {
+            throw new IllegalArgumentException("Informe siglas de UFs brasileiras.");
+        }
+        var municipalities = selections(municipality);
+        if (municipalities.size() > 50 || municipalities.stream().anyMatch(code -> !code.matches("[0-9]{7}"))) {
+            throw new IllegalArgumentException("Informe até 50 códigos IBGE de sete dígitos.");
+        }
+        var minimum = parseValue(minValue);
+        var maximum = parseValue(maxValue);
+        if (minimum != null && maximum != null && minimum.compareTo(maximum) > 0) {
+            throw new IllegalArgumentException("O valor mínimo deve ser menor ou igual ao máximo.");
         }
         var direction = switch (sort) {
             case "recent" -> Sort.Direction.DESC;
@@ -62,10 +77,24 @@ public class TendersController {
             default -> throw new IllegalArgumentException("Ordenação inválida.");
         };
         var ordering = Sort.by(direction, "updatedAt").and(Sort.by("id"));
-        var results = tenders.search(source, q.strip().toLowerCase(Locale.ROOT), state, status,
+        var results = tenders.search(source, q.strip().toLowerCase(Locale.ROOT), states, municipalities,
+                status, minimum, maximum,
                 PageRequest.of(page, size, ordering));
         return new Results(results.getContent().stream().map(Summary::of).toList(), page,
                 results.getTotalPages(), results.getTotalElements(), source);
+    }
+
+    private static List<String> selections(String param) {
+        return param == null || param.isBlank() ? List.of()
+                : Arrays.stream(param.split(",", -1)).map(String::strip).distinct().toList();
+    }
+
+    private static BigDecimal parseValue(String value) {
+        if (value == null || value.isBlank()) return null;
+        if (!value.matches("[0-9]{1,14}(\\.[0-9]{1,2})?")) {
+            throw new IllegalArgumentException("Informe valores não negativos com até duas casas decimais.");
+        }
+        return new BigDecimal(value);
     }
 
     @GetMapping("/{id}")

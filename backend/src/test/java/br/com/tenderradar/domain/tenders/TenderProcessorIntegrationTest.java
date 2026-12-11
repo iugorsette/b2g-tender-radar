@@ -128,7 +128,8 @@ class TenderProcessorIntegrationTest {
         assertThat(official.snapshot()).isEqualTo(pncp);
         assertThat(versions.findByTenderIdOrderByRevisionDesc(official.id())).singleElement()
                 .satisfies(version -> assertThat(version.snapshot()).isEqualTo(pncp));
-        assertThat(tenders.search(TenderSource.PNCP, processNumber, null, null, PageRequest.of(0, 20)).getContent())
+        assertThat(tenders.search(TenderSource.PNCP, processNumber, List.of(), List.of(), null,
+                null, null, PageRequest.of(0, 20)).getContent())
                 .extracting(Tender::id).containsExactly(official.id());
 
         var legacy = json.readValue("""

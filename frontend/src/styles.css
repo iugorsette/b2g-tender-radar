@@ -108,22 +108,93 @@ app-login { display: block; width: min(100%, 25rem); }
 .detail-panel h2 { margin-bottom: 14px; }
 .detail-panel p { line-height: 1.55; }
 .filters {
-  display: grid;
-  grid-template-columns: minmax(12rem, 2fr) minmax(5rem, .65fr) minmax(8rem, 1fr) minmax(11rem, 1fr) auto auto;
-  gap: 12px;
-  align-items: end;
   padding: 16px 20px;
   margin-bottom: 18px;
 }
-.filter-options { display: contents; }
-.filter-toggle { display: none; }
+.tender-search { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: end; gap: 8px; }
+.tender-search input { min-height: 44px; }
+.filter-toggle { position: relative; }
 .filter-count {
-  border-radius: 50%;
-  padding: 1px 6px;
+  position: absolute;
+  inset: -7px -5px auto auto;
+  border: 1px solid var(--panel);
+  border-radius: 1em;
+  padding: 1px 5px;
   background: var(--positive-surface);
   color: var(--positive-text);
+  font-size: .7rem;
   font-variant-numeric: tabular-nums;
 }
+.filter-action { position: relative; display: inline-flex; justify-content: center; }
+.filter-tooltip {
+  display: none;
+  position: absolute;
+  z-index: 1;
+  inset: calc(100% + 5px) 0 auto auto;
+  padding: 5px 8px;
+  border-radius: 5px;
+  background: var(--navy);
+  color: #fff;
+  font-size: .75rem;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.filter-action:hover .filter-tooltip, .filter-action:focus-within .filter-tooltip { display: block; }
+.filter-chips { display: flex; flex-wrap: wrap; gap: 6px; padding: 0; margin: 10px 0 0; list-style: none; }
+.filter-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 4px 8px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--surface-muted);
+  color: var(--ink);
+  white-space: normal;
+  text-align: start;
+}
+.filter-chip:hover { border-color: var(--teal); }
+.filter-chip svg { flex: 0 0 14px; width: 14px; height: 14px; }
+.filter-drawer {
+  position: fixed;
+  inset: 0 0 0 auto;
+  width: min(100%, 29rem);
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-inline-start: 1px solid var(--border);
+  background: var(--panel);
+  color: var(--ink);
+  box-shadow: -12px 0 36px #101e3026;
+}
+.filter-drawer::backdrop { background: #101e3066; }
+html:has(.filter-drawer[open]) { overflow: hidden; }
+.filter-drawer-form { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; height: 100%; }
+.filter-drawer-header, .filter-drawer-footer { display: flex; align-items: center; gap: 10px; padding: 14px 20px; }
+.filter-drawer-header { justify-content: space-between; border-bottom: 1px solid var(--border); }
+.filter-drawer-footer { justify-content: flex-end; border-top: 1px solid var(--border); }
+.filter-drawer-footer .filter-tooltip { inset: auto 0 calc(100% + 5px) auto; }
+.filter-drawer-footer button[aria-disabled="true"] { cursor: default; opacity: .55; }
+.filter-drawer-body { overflow-y: auto; overscroll-behavior: contain; padding: 16px 20px; }
+.filter-group { display: grid; gap: 12px; margin-bottom: 16px; padding-bottom: 16px; border-bottom: 1px solid var(--border); }
+.filter-fieldset { min-inline-size: 0; margin-inline: 0; padding-inline: 0; padding-top: 0; border-inline: 0; border-top: 0; }
+.filter-fieldset:not(.filter-group) { padding-bottom: 0; border-bottom: 0; }
+.filter-fieldset legend { padding: 0; margin-bottom: 6px; font-size: .875rem; font-weight: 650; }
+.filter-group > legend { font-size: 1rem; font-weight: 700; }
+.filter-group:last-child { margin-bottom: 0; padding-bottom: 0; border-bottom: 0; }
+.filter-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.filter-choices, .filter-states { display: flex; flex-wrap: wrap; gap: 4px 10px; }
+.filter-states { display: grid; grid-template-columns: repeat(auto-fit, minmax(49px, 1fr)); }
+.filter-choice { display: flex; align-items: center; gap: 5px; min-height: 32px; font-size: .875rem; cursor: pointer; }
+.filter-choice input { width: 16px; height: 16px; margin: 0; accent-color: var(--teal); cursor: inherit; }
+.filter-municipalities { display: grid; gap: 6px; }
+.filter-municipalities .filter-chips { margin-top: 0; }
+.municipality-choices { overflow-y: auto; max-height: 11rem; margin: 0; padding: 4px 8px; list-style: none; border: 1px solid var(--border); border-radius: 7px; }
 .field { min-width: 0; display: grid; gap: 6px; font-size: .875rem; font-weight: 650; color: #35495e; }
 .field small { font-weight: 400; color: var(--muted); }
 input:not([type="checkbox"]), select { min-width: 0; width: 100%; min-height: 42px; border: 1px solid var(--field-border); border-radius: 7px; padding: 8px 10px; background: #fff; color: var(--ink); font-size: 1rem; font-weight: 400; }
@@ -230,8 +301,6 @@ td small { display: block; margin-top: 4px; color: var(--muted); }
 @media (max-width: 1150px) {
   radar-app.authenticated { --sidebar-width: 194px; }
   .sidebar { padding-inline: 12px; }
-  .filters { grid-template-columns: repeat(3, minmax(0, 1fr)) auto auto; }
-  .search-field { grid-column: 1 / -1; }
 }
 @media (width > 840px) {
   radar-app.authenticated.sidebar-collapsed { --sidebar-width: 72px; }
@@ -262,23 +331,7 @@ td small { display: block; margin-top: 4px; color: var(--muted); }
   radar-app.authenticated .workspace { padding-block: 24px calc(88px + env(safe-area-inset-bottom)); }
 }
 @media (max-width: 900px) {
-  .filters {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    align-items: center;
-    padding: 12px 14px;
-    gap: 10px;
-    margin-bottom: 14px;
-  }
-  .filter-toggle { display: inline-flex; justify-content: center; align-items: center; gap: 6px; }
-  .filter-options { display: none; }
-  .filters-open .filter-options {
-    display: grid;
-    grid-column: 1 / -1;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    align-items: end;
-    gap: 10px;
-  }
-  .filters-open .filter-submit { grid-column: 1 / -1; }
+  .filters { padding: 12px 14px; margin-bottom: 14px; }
   .tender-table { display: none; }
   .tender-cards { display: block; list-style: none; padding: 0; margin: 0; }
   .tender-cards li { position: relative; border-top: 1px solid var(--border); }
@@ -306,6 +359,11 @@ td small { display: block; margin-top: 4px; color: var(--muted); }
   .pagination { justify-content: space-between; gap: 6px; }
   .pagination button { padding-inline: 8px; }
   .pagination span { text-align: center; }
+}
+@media (max-width: 600px) {
+  .filter-drawer { width: 100%; border-inline-start: 0; }
+  .filter-drawer-header { padding-top: calc(14px + env(safe-area-inset-top)); }
+  .filter-drawer-footer { padding-bottom: calc(14px + env(safe-area-inset-bottom)); }
 }
 @media (max-width: 620px) {
   .results-footer > * { flex: 1 0 100%; justify-content: space-between; }

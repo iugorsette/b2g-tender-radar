@@ -61,45 +61,182 @@
 }
 @if (progressError()) { <p class="feedback error" role="status">A atualização do progresso falhou. Tentando novamente…</p> }
 
-<form class="panel filters" [class.filters-open]="filtersOpen()" (ngSubmit)="applyFilters()">
-  @let count = activeFilterCount();
-  <label class="field search-field">Busca
-    <input name="query" type="search" [(ngModel)]="query" maxlength="200" placeholder="Objeto, órgão ou processo">
-  </label>
-  <button #filterToggle class="secondary filter-toggle" type="button" aria-controls="filter-options"
-    [attr.aria-expanded]="filtersOpen()"
-    [attr.aria-label]="count === 1 ? 'Filtros, 1 opção ativa' : count > 1 ? 'Filtros, ' + count + ' opções ativas' : null"
-    (click)="filtersOpen.set(!filtersOpen())">
-    Filtros
-    @if (count) {
-      <span class="filter-count" aria-hidden="true">{{ count }}</span>
-    }
-  </button>
-  <div class="filter-options" id="filter-options">
-    <label class="field">UF
-      <select aria-label="UF" name="uf" [(ngModel)]="uf">
-        <option value="">Todas</option>
-        @for (state of states; track state) { <option [value]="state">{{ state }}</option> }
-      </select>
+<div class="panel filters">
+  <form class="tender-search" (ngSubmit)="submitSearch()" role="search" aria-label="Busca de editais">
+    <label class="field">Busca
+      <input name="query" type="search" [(ngModel)]="query" maxlength="200" placeholder="Objeto, órgão ou processo">
     </label>
-    <label class="field">Situação
-      <select aria-label="Situação" name="status" [(ngModel)]="status">
-        <option value="">Todas</option>
-        <option value="PUBLISHED">Publicado</option>
-        <option value="AMENDED">Retificado</option>
-        <option value="SUSPENDED">{{ result()?.source === 'PNCP' ? 'Interrompido' : 'Suspenso' }}</option>
-      </select>
-    </label>
-    <label class="field">Ordenar por atualização
-      <select aria-label="Ordenar por atualização" name="sort" [(ngModel)]="sort">
-        <option value="recent">Mais recentes</option>
-        <option value="oldest">Mais antigas</option>
-      </select>
-    </label>
-    <button class="secondary" type="button" (click)="clearFilters(filterToggle)">Limpar</button>
-  </div>
-  <button class="primary filter-submit" type="submit">Filtrar</button>
-</form>
+    <span class="filter-action">
+      <button class="primary icon-button" type="submit" aria-label="Buscar editais">
+        <svg radarIcon="search"></svg>
+      </button>
+      <span class="filter-tooltip" aria-hidden="true">Buscar editais</span>
+    </span>
+    <span class="filter-action">
+      <button #filterToggle class="secondary icon-button filter-toggle" type="button" aria-controls="tender-filter-drawer"
+        aria-haspopup="dialog" [attr.aria-expanded]="filtersOpen()" (click)="openFilters(filterDrawer)"
+        [attr.aria-label]="filterChips().length ? 'Filtros, ' + filterChips().length + ' em uso' : 'Filtros'">
+        <svg radarIcon="filter"></svg>
+        @if (filterChips().length) { <span class="filter-count" aria-hidden="true">{{ filterChips().length }}</span> }
+      </button>
+      <span class="filter-tooltip" aria-hidden="true">Filtros</span>
+    </span>
+  </form>
+  @if (filterChips().length) {
+    <ul class="filter-chips" aria-label="Filtros aplicados">
+      @for (chip of filterChips(); track (chip.key + ('value' in chip ? chip.value : ''))) {
+        <li>
+          <button class="filter-chip" type="button" [attr.aria-label]="'Remover filtro ' + chip.label"
+            (click)="removeFilter(chip, filterToggle)">
+            {{ chip.label }} <svg radarIcon="close"></svg>
+          </button>
+        </li>
+      }
+    </ul>
+  }
+</div>
+
+<dialog #filterDrawer class="filter-drawer" id="tender-filter-drawer" aria-labelledby="tender-filter-title"
+  (close)="onFiltersClosed(filterToggle)">
+  @let draft = filterDraft();
+  <form class="filter-drawer-form" (ngSubmit)="applyFilters(filterDrawer)">
+    <header class="filter-drawer-header">
+      <h2 id="tender-filter-title">Filtros de editais</h2>
+      <span class="filter-action">
+        <button class="secondary icon-button" type="button" aria-label="Fechar filtros" autofocus
+          (click)="filterDrawer.close()">
+          <svg radarIcon="close"></svg>
+        </button>
+        <span class="filter-tooltip" aria-hidden="true">Fechar filtros</span>
+      </span>
+    </header>
+    <div class="filter-drawer-body">
+      <section class="filter-group" aria-labelledby="tender-location-title">
+        <h3 id="tender-location-title">Localização</h3>
+        <fieldset class="filter-fieldset">
+          <legend>Regiões</legend>
+          <div class="filter-choices">
+            @for (region of regions; track region.code) {
+              <label class="filter-choice">
+                <input type="checkbox" [checked]="draft.regions.includes(region.code)"
+                  (change)="toggleLocation('regions', region.code)">
+                {{ region.label }}
+              </label>
+            }
+          </div>
+        </fieldset>
+        <fieldset class="filter-fieldset">
+          <legend>UFs</legend>
+          <div class="filter-states">
+            @for (uf of states; track uf) {
+              <label class="filter-choice">
+                <input type="checkbox" [checked]="draft.ufs.includes(uf)" (change)="toggleLocation('ufs', uf)">
+                {{ uf }}
+              </label>
+            }
+          </div>
+        </fieldset>
+        <div class="filter-municipalities">
+          <label class="field">Municípios
+            <input type="search" name="municipalityQuery" placeholder="Digite o nome do município"
+              [ngModel]="municipalityQuery()" (ngModelChange)="municipalityQuery.set($event)"
+              (keydown.enter)="$event.preventDefault()" autocomplete="off">
+          </label>
+          @if (catalogLoading()) {
+            <p class="subtle" role="status">Carregando municípios…</p>
+          } @else if (catalogError()) {
+            <p class="feedback error" role="status">Não foi possível carregar os municípios.</p>
+            <button class="secondary" type="button" (click)="loadMunicipalities()">Tentar novamente</button>
+          } @else if (searchingMunicipalities()) {
+            @let matches = municipalityMatches();
+            @if (matches.items.length) {
+              <ul class="municipality-choices" aria-label="Municípios encontrados">
+                @for (city of matches.items; track city.code) {
+                  <li>
+                    <label class="filter-choice">
+                      <input type="checkbox" [checked]="city.checked"
+                        [disabled]="draft.municipalities.length >= municipalityLimit && !city.checked"
+                        (change)="toggleLocation('municipalities', city.code)">
+                      {{ city.label }}
+                    </label>
+                  </li>
+                }
+              </ul>
+              @if (matches.hasMore) { <p class="subtle" role="status">Digite mais letras para ver outros resultados.</p> }
+            } @else {
+              <p class="subtle" role="status">Nenhum município encontrado.</p>
+            }
+          }
+          @if (draft.municipalities.length >= municipalityLimit) {
+            <p class="subtle" role="status">Limite de {{ municipalityLimit }} municípios selecionados.</p>
+          }
+          @if (selectedMunicipalities().length) {
+            <ul class="filter-chips" aria-label="Municípios selecionados">
+              @for (city of selectedMunicipalities(); track city.code) {
+                <li>
+                  <button class="filter-chip" type="button" [attr.aria-label]="'Remover município ' + city.label"
+                    (click)="toggleLocation('municipalities', city.code)">
+                    {{ city.label }} <svg radarIcon="close"></svg>
+                  </button>
+                </li>
+              }
+            </ul>
+          }
+        </div>
+      </section>
+
+      <fieldset class="filter-fieldset filter-group">
+        <legend>Valor estimado</legend>
+        <div class="filter-pair">
+          <label class="field">Mínimo (R$)
+            <input type="text" inputmode="decimal" name="minValue" placeholder="Sem mínimo"
+              [ngModel]="draft.minValue" (ngModelChange)="setFilter('minValue', $event)"
+              [attr.aria-invalid]="rangeError() ? 'true' : null" [attr.aria-describedby]="rangeError() ? 'tender-value-error' : null">
+          </label>
+          <label class="field">Máximo (R$)
+            <input type="text" inputmode="decimal" name="maxValue" placeholder="Sem máximo"
+              [ngModel]="draft.maxValue" (ngModelChange)="setFilter('maxValue', $event)"
+              [attr.aria-invalid]="rangeError() ? 'true' : null" [attr.aria-describedby]="rangeError() ? 'tender-value-error' : null">
+          </label>
+        </div>
+        @if (rangeError(); as error) {
+          <p id="tender-value-error" class="feedback error" role="status">{{ error }}</p>
+        }
+      </fieldset>
+
+      <section class="filter-group filter-pair" aria-label="Situação e ordenação">
+        <label class="field">Situação
+          <select name="status" [ngModel]="draft.status" (ngModelChange)="setFilter('status', $event)">
+            <option value="">Todas</option>
+            <option value="PUBLISHED">Publicado</option>
+            <option value="AMENDED">Retificado</option>
+            <option value="SUSPENDED">{{ result()?.source === 'PNCP' ? 'Interrompido' : 'Suspenso' }}</option>
+          </select>
+        </label>
+        <label class="field">Ordenar por atualização
+          <select name="sort" [ngModel]="draft.sort" (ngModelChange)="setFilter('sort', $event)">
+            <option value="recent">Mais recentes</option>
+            <option value="oldest">Mais antigas</option>
+          </select>
+        </label>
+      </section>
+    </div>
+    <footer class="filter-drawer-footer">
+      <span class="filter-action">
+        <button class="secondary icon-button" type="button" aria-label="Limpar filtros" (click)="clearFilters()">
+          <svg radarIcon="eraser"></svg>
+        </button>
+        <span class="filter-tooltip" aria-hidden="true">Limpar filtros</span>
+      </span>
+      <span class="filter-action">
+        <button class="primary icon-button" type="submit" aria-label="Aplicar filtros" [attr.aria-disabled]="rangeError() ? 'true' : null">
+          <svg radarIcon="check"></svg>
+        </button>
+        <span class="filter-tooltip" aria-hidden="true">Aplicar filtros</span>
+      </span>
+    </footer>
+  </form>
+</dialog>
 
 <section class="panel results" aria-labelledby="results-title" [attr.aria-busy]="loading()">
   <div class="panel-header">
