@@ -220,7 +220,7 @@ O script cria dez editais simulados identificados por **(demonstração)**, com 
 
 As capturas mostram o Radar com dados de demonstração. Os vídeos são curtos e sem áudio.
 
-**Kanban.** Abra um cartão pelo título do edital. O cartão mostra a próxima ação, o prazo e os avisos da ficha.
+**Kanban e Lista.** Passe o ponteiro sobre um cartão ou uma linha para ver o fundo realçado. Clique em qualquer área para abrir a ficha. No Kanban, arraste um cartão e confira a mudança de coluna pela posição do cartão. O cartão mostra a próxima ação, o prazo e os avisos da ficha.
 
 ![Kanban da Gestão de Editais com dez editais de demonstração distribuídos em cinco etapas](imagens/gestao-kanban.png)
 

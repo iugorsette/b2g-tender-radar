@@ -38,7 +38,7 @@
                 [attr.draggable]="moving() ? 'false' : 'true'" [attr.aria-busy]="moving() === row.entry.tenderId"
                 (dragstart)="startDrag($event, row.entry)" (dragend)="endDrag()">
                 <div class="kanban-summary">
-                  <a class="row-title" draggable="false" aria-haspopup="dialog" [routerLink]="[row.entry.tenderId]">{{ row.entry.title }}</a>
+                  <a class="row-title portfolio-entry" draggable="false" aria-haspopup="dialog" [routerLink]="[row.entry.tenderId]">{{ row.entry.title }}</a>
                   <p class="kanban-source">{{ row.entry.publisher ? row.entry.publisher + ' · ' : '' }}{{ row.entry.uf }}</p>
                 </div>
                 @if (row.next || row.result || row.interrupted || row.review) {
@@ -82,9 +82,9 @@
           <thead><tr><th scope="col">Edital</th><th scope="col">Próxima ação</th><th scope="col">Prazo</th></tr></thead>
           <tbody>
             @for (row of group.cards; track row.entry.tenderId) {
-              <tr>
+              <tr class="portfolio-row">
                 <td>
-                  <a class="row-title" aria-haspopup="dialog" [routerLink]="[row.entry.tenderId]">{{ row.entry.title }}</a>
+                  <a class="row-title portfolio-entry" draggable="false" aria-haspopup="dialog" [routerLink]="[row.entry.tenderId]">{{ row.entry.title }}</a>
                   <p class="kanban-source">{{ row.entry.publisher ? row.entry.publisher + ' · ' : '' }}{{ row.entry.uf }}</p>
                 </td>
                 <td>

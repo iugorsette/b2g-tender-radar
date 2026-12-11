@@ -136,7 +136,6 @@ export class ParticipationList {
       next: details => {
         this.records.update(records => records.map(record => record.tenderId === entry.tenderId ? details.entry : record));
         this.moving.set(null);
-        this.message.set(`Edital movido para ${stages[stage]}.`);
       },
       error: error => {
         this.error.set(errorMessage(error, 'Não foi possível mover o edital.'));

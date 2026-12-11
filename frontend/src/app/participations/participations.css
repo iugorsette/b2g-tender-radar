@@ -148,7 +148,6 @@ textarea {
   box-shadow: 0 2px 3px #14283c08;
   overflow-wrap: anywhere;
 }
-.kanban-card[draggable="true"] { cursor: grab; }
 .kanban-card.kanban-dragging { opacity: .5; }
 .kanban-summary, .kanban-next { padding: 9px 10px; }
 .kanban-summary .row-title {
@@ -175,6 +174,20 @@ textarea {
 .portfolio-group th:last-child { width: 18%; }
 .portfolio-group td { vertical-align: top; overflow-wrap: anywhere; }
 .portfolio-group td > time { display: block; }
+
+.kanban-card, .portfolio-row { position: relative; }
+.portfolio-entry:hover { text-decoration: none; }
+.portfolio-entry::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+.kanban-card .portfolio-entry::after { border-radius: 8px; }
+.portfolio-entry:focus-visible { outline: none; }
+.portfolio-entry:focus-visible::after { outline: 3px solid var(--focus-ring); outline-offset: -3px; }
+.kanban-card:is(:hover, :focus-within), .portfolio-row:is(:hover, :focus-within) { background: var(--info-surface); }
+.kanban-card:is(:hover, :focus-within) .kanban-next { background: transparent; }
 
 .participation-drawer {
   position: fixed;
