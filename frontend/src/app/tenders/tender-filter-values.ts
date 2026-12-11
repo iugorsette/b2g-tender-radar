@@ -28,12 +28,13 @@ export function normalizeMunicipalityQuery(value: string): string {
   return value.trim().toLocaleLowerCase('pt-BR').normalize('NFD').replace(/\p{M}/gu, '');
 }
 
-export function parseValueInput(raw: string): string | null {
-  const value = raw.trim();
-  if (!value) return '';
-  if (/^\d+\.\d{1,2}$/.test(value)) return normalizeValue(value);
-  if (!/^(?:\d+|\d{1,3}(?:\.\d{3})+)(?:,\d{1,2})?$/.test(value)) return null;
-  return normalizeValue(value.replaceAll('.', '').replace(',', '.'));
+export function parseMaskedValue(raw: string): string | null {
+  const value = raw.trim().replace(/^R\$\s*/, '');
+  if (!/^[\d.,]*$/.test(value)) return null;
+  const digits = value.replace(/[.,]/g, '');
+  if (!digits) return '';
+  const padded = digits.padStart(3, '0');
+  return normalizeValue(padded.slice(0, -2) + '.' + padded.slice(-2));
 }
 
 function normalizeValue(value: string): string | null {
@@ -55,7 +56,12 @@ export function isInverted(minimum: string, maximum: string): boolean {
   return minimum !== '' && maximum !== '' && cents(minimum) > cents(maximum);
 }
 
-export function formatFilterValue(value: string): string {
+export function formatMaskedValue(value: string): string {
+  if (!value) return '';
   const [whole, fraction = ''] = value.split('.');
-  return 'R$ ' + whole.replace(/\B(?=(\d{3})+(?!\d))/g, '.') + ',' + fraction.padEnd(2, '0');
+  return whole.replace(/\B(?=(\d{3})+(?!\d))/g, '.') + ',' + fraction.padEnd(2, '0');
+}
+
+export function formatFilterValue(value: string): string {
+  return 'R$ ' + formatMaskedValue(value);
 }

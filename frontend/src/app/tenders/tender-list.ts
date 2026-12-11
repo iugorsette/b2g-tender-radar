@@ -17,13 +17,14 @@ import {
   tenderListKeys, tenderListParams, tenderPageSizes, TenderFilters, TenderListState,
 } from './tender-list-state';
 import {
-  expandStates, formatFilterValue, isInverted, maxMunicipalities, Municipality, normalizeMunicipalityQuery,
-  parseValueInput, regions, toggleSelection,
+  expandStates, formatFilterValue, formatMaskedValue, isInverted, maxMunicipalities, Municipality,
+  normalizeMunicipalityQuery, parseMaskedValue, regions, toggleSelection,
 } from './tender-filter-values';
 import { TenderStatusPipe } from './tender-status.pipe';
 import { TenderSaveButton } from './tender-save-button';
 
 type LocationFilter = 'regions' | 'ufs' | 'municipalities';
+type ValueFilter = 'minValue' | 'maxValue';
 type FilterChip =
   | { key: LocationFilter; value: string; label: string }
   | { key: 'value' | 'status' | 'sort'; label: string };
@@ -119,13 +120,12 @@ export class TenderList {
     if (sort === 'oldest') chips.push({ key: 'sort', label: 'Mais antigas' });
     return chips;
   });
-  private readonly draftRange = computed(() => ({
-    minValue: parseValueInput(this.filterDraft().minValue),
-    maxValue: parseValueInput(this.filterDraft().maxValue),
+  readonly maskedValues = computed(() => ({
+    minValue: formatMaskedValue(this.filterDraft().minValue),
+    maxValue: formatMaskedValue(this.filterDraft().maxValue),
   }));
   readonly rangeError = computed(() => {
-    const { minValue, maxValue } = this.draftRange();
-    if (minValue === null || maxValue === null) return 'Informe valores não negativos em reais, com até duas casas decimais.';
+    const { minValue, maxValue } = this.filterDraft();
     return isInverted(minValue, maxValue) ? 'O valor mínimo deve ser menor ou igual ao máximo.' : '';
   });
   query = '';
@@ -168,9 +168,7 @@ export class TenderList {
 
   openFilters(drawer: HTMLDialogElement): void {
     const { regions, ufs, municipalities, minValue, maxValue, status, sort } = this.listState();
-    this.filterDraft.set({
-      regions, ufs, municipalities, status, sort, minValue: minValue.replace('.', ','), maxValue: maxValue.replace('.', ','),
-    });
+    this.filterDraft.set({ regions, ufs, municipalities, status, sort, minValue, maxValue });
     this.municipalityQuery.set('');
     this.loadMunicipalities();
     drawer.showModal();
@@ -186,6 +184,41 @@ export class TenderList {
     this.filterDraft.update(draft => ({ ...draft, [key]: value }));
   }
 
+  prepareValueEdit(event: InputEvent, input: HTMLInputElement): void {
+    if (event.inputType === 'insertText' && event.data && /\D/.test(event.data)) {
+      event.preventDefault();
+      return;
+    }
+    const caret = input.selectionStart;
+    if (caret === null || caret !== input.selectionEnd) return;
+    if (event.inputType === 'deleteContentBackward' && /[.,]/.test(input.value.charAt(caret - 1))) {
+      input.setSelectionRange(Math.max(0, caret - 2), caret);
+    } else if (event.inputType === 'deleteContentForward' && /[.,]/.test(input.value.charAt(caret))) {
+      input.setSelectionRange(caret, caret + 2);
+    }
+  }
+
+  updateValue(key: ValueFilter, input: HTMLInputElement, event: Event): void {
+    const previous = this.filterDraft()[key];
+    const raw = input.value;
+    const caret = input.selectionStart ?? raw.length;
+    const digitsAfterCaret = raw.slice(caret).replace(/\D/g, '').length;
+    const parsed = parseMaskedValue(raw);
+    const clearingZero = parsed === '0' && (event as InputEvent).inputType?.startsWith('delete');
+    const next = clearingZero ? '' : parsed ?? previous;
+    const formatted = formatMaskedValue(next);
+    if (input.value !== formatted) {
+      input.value = formatted;
+      let position = formatted.length;
+      let remaining = digitsAfterCaret;
+      while (position > 0 && remaining > 0) {
+        if (/\d/.test(formatted.charAt(--position))) remaining--;
+      }
+      input.setSelectionRange(position, position);
+    }
+    if (next !== previous) this.setFilter(key, next);
+  }
+
   toggleLocation(key: LocationFilter, value: string): void {
     const selected = this.filterDraft()[key];
     if (key === 'municipalities' && selected.length >= maxMunicipalities && !selected.includes(value)) return;
@@ -199,10 +232,8 @@ export class TenderList {
 
   applyFilters(drawer: HTMLDialogElement): void {
     if (this.rangeError()) return;
-    const { minValue, maxValue } = this.draftRange();
-    if (minValue === null || maxValue === null) return;
     drawer.close();
-    this.submitState({ ...this.listState(), ...this.filterDraft(), minValue, maxValue });
+    this.submitState({ ...this.listState(), ...this.filterDraft() });
   }
 
   removeFilter(chip: FilterChip, trigger: HTMLButtonElement): void {

@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import {
-  expandStates, formatFilterValue, isInverted, normalizeMunicipalityQuery, parseUrlValue, parseValueInput, regions,
+  expandStates, formatFilterValue, formatMaskedValue, isInverted, normalizeMunicipalityQuery,
+  parseMaskedValue, parseUrlValue, regions,
 } from '../src/app/tenders/tender-filter-values.ts';
 
 test('expands multiple regions and combines them with individual states without duplicates', () => {
@@ -10,15 +11,16 @@ test('expands multiple regions and combines them with individual states without 
   assert.equal(expandStates([], regions.map(region => region.code)).length, 27);
 });
 
-test('parses Brazilian currency and preserves cent precision in bounds and labels', () => {
-  assert.equal(parseValueInput(' 125.300,50 '), '125300.5');
-  assert.equal(parseValueInput('123.50'), '123.5');
-  assert.equal(parseValueInput('1.000'), '1000');
-  assert.equal(parseValueInput('0,00'), '0');
-  assert.equal(parseValueInput(''), '');
-  assert.equal(parseValueInput('-1'), null);
-  assert.equal(parseValueInput('10,123'), null);
-  assert.equal(parseValueInput('1.000.000.000.000.000'), null);
+test('masks typed digits and pasted currency and preserves the precision of the bounds', () => {
+  assert.equal(formatMaskedValue(parseMaskedValue('1')!), '0,01');
+  assert.equal(formatMaskedValue(parseMaskedValue('123456')!), '1.234,56');
+  assert.equal(parseMaskedValue(' R$ 125.300,50 '), '125300.5');
+  assert.equal(parseMaskedValue('0,00'), '0');
+  assert.equal(parseMaskedValue(''), '');
+  assert.equal(parseMaskedValue('-1'), null);
+  assert.equal(parseMaskedValue('1a0'), null);
+  assert.equal(parseMaskedValue('9999999999999999'), '99999999999999.99');
+  assert.equal(parseMaskedValue('10000000000000000'), null);
   assert.equal(parseUrlValue('125300.50'), '125300.5');
   assert.equal(parseUrlValue('1e3'), '');
   assert.equal(isInverted('99999999999999.99', '99999999999999.98'), true);

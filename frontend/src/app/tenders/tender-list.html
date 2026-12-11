@@ -189,16 +189,21 @@
         <legend>Valor estimado</legend>
         <div class="filter-pair">
           <label class="field">Mínimo (R$)
-            <input type="text" inputmode="decimal" name="minValue" placeholder="Sem mínimo"
-              [ngModel]="draft.minValue" (ngModelChange)="setFilter('minValue', $event)"
-              [attr.aria-invalid]="rangeError() ? 'true' : null" [attr.aria-describedby]="rangeError() ? 'tender-value-error' : null">
+            <input #minValueInput class="tabular" type="text" inputmode="numeric" name="minValue" placeholder="Sem mínimo"
+              [value]="maskedValues().minValue" (beforeinput)="prepareValueEdit($event, minValueInput)"
+              (input)="updateValue('minValue', minValueInput, $event)"
+              [attr.aria-invalid]="rangeError() ? 'true' : null"
+              [attr.aria-describedby]="rangeError() ? 'tender-value-help tender-value-error' : 'tender-value-help'">
           </label>
           <label class="field">Máximo (R$)
-            <input type="text" inputmode="decimal" name="maxValue" placeholder="Sem máximo"
-              [ngModel]="draft.maxValue" (ngModelChange)="setFilter('maxValue', $event)"
-              [attr.aria-invalid]="rangeError() ? 'true' : null" [attr.aria-describedby]="rangeError() ? 'tender-value-error' : null">
+            <input #maxValueInput class="tabular" type="text" inputmode="numeric" name="maxValue" placeholder="Sem máximo"
+              [value]="maskedValues().maxValue" (beforeinput)="prepareValueEdit($event, maxValueInput)"
+              (input)="updateValue('maxValue', maxValueInput, $event)"
+              [attr.aria-invalid]="rangeError() ? 'true' : null"
+              [attr.aria-describedby]="rangeError() ? 'tender-value-help tender-value-error' : 'tender-value-help'">
           </label>
         </div>
+        <small id="tender-value-help" class="subtle">Digite só números. Os dois últimos são os centavos.</small>
         @if (rangeError(); as error) {
           <p id="tender-value-error" class="feedback error" role="status">{{ error }}</p>
         }
